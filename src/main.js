@@ -15,9 +15,15 @@ const btnCheckPanel = document.getElementById("btn-check-panel");
 const btnResetLab = document.getElementById("btn-reset-lab");
 const btnRestart = document.getElementById("btn-restart");
 const btnResetDisk = document.getElementById("btn-reset-disk");
+const btnTheme = document.getElementById("btn-theme");
+const iconSun = document.getElementById("icon-sun");
+const iconMoon = document.getElementById("icon-moon");
 const btnFingerprint = document.getElementById("btn-fingerprint");
 const btnFontDec = document.getElementById("btn-font-dec");
 const btnFontInc = document.getElementById("btn-font-inc");
+const btnGuideFontDec = document.getElementById("btn-guide-font-dec");
+const btnGuideFontInc = document.getElementById("btn-guide-font-inc");
+const guideContent = document.querySelector(".guide-content");
 
 const fpDialog = document.getElementById("fingerprint-dialog");
 const fpHashEl = document.getElementById("fp-hash");
@@ -58,36 +64,173 @@ function askConfirm({ title, body, confirmLabel }) {
   });
 }
 
+const FONT_DEFAULT = 14;
 const FONT_MIN = 10;
-const FONT_MAX = 28;
+const FONT_MAX = FONT_DEFAULT + 6; // 6 levels bigger than default (14..20)
 const FONT_STORAGE_KEY = "unkernel-lab-font-size";
 let currentFontSize = Math.min(
   FONT_MAX,
-  Math.max(FONT_MIN, Number(localStorage.getItem(FONT_STORAGE_KEY)) || 14)
+  Math.max(FONT_MIN, Number(localStorage.getItem(FONT_STORAGE_KEY)) || FONT_DEFAULT)
 );
 
-await initGhostty();
-
-const term = new Terminal({
-  cursorBlink: true,
-  fontSize: currentFontSize,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-  theme: {
+const TERM_THEMES = {
+  dark: {
     background: "#090c10",
     foreground: "#e6edf3",
     cursor: "#3fb950",
+    black: "#484f58",
+    red: "#ff7b72",
+    green: "#3fb950",
+    yellow: "#d29922",
+    blue: "#58a6ff",
+    magenta: "#bc8cff",
+    cyan: "#39c5cf",
+    white: "#b1bac4",
+    brightBlack: "#6e7681",
+    brightRed: "#ffa198",
+    brightGreen: "#56d364",
+    brightYellow: "#e3b341",
+    brightBlue: "#79c0ff",
+    brightMagenta: "#d2a8ff",
+    brightCyan: "#56d4dd",
+    brightWhite: "#f0f6fc",
   },
-});
-const fitAddon = new FitAddon();
-term.loadAddon(fitAddon);
-term.open(document.getElementById("terminal"));
-fitAddon.fit();
-if (typeof fitAddon.observeResize === "function") {
-  fitAddon.observeResize();
-}
+  light: {
+    background: "#ffffff",
+    foreground: "#1f2328",
+    cursor: "#1a7f37",
+    black: "#24292f",
+    red: "#cf222e",
+    green: "#116329",
+    yellow: "#4d2d00",
+    blue: "#0969da",
+    magenta: "#8250df",
+    cyan: "#1b7c83",
+    white: "#6e7781",
+    brightBlack: "#57606a",
+    brightRed: "#a40e26",
+    brightGreen: "#1a7f37",
+    brightYellow: "#633c01",
+    brightBlue: "#218bff",
+    brightMagenta: "#a475f9",
+    brightCyan: "#3192aa",
+    brightWhite: "#8c959f",
+  },
+};
+
+// Theme toggle (defaults to dark)
+const THEME_STORAGE_KEY = "unkernel-lab-theme";
+const initialTheme = localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark";
+const terminalHost = document.getElementById("terminal");
+
+await initGhostty();
 
 let vm = null;
+let term = null;
+let fitAddon = null;
 let termInputDisposable = null;
+let termResizeDisposable = null;
+
+// Keep recent VM output chunks so switching dark/light theme can recreate ghostty-web cleanly with full scrollback
+const MAX_REPLAY_BYTES = 256 * 1024;
+let replayChunks = [];
+let replayBytes = 0;
+
+function recordOutput(chunk) {
+  const bytes = typeof chunk === "string" ? new TextEncoder().encode(chunk) : new Uint8Array(chunk);
+  replayChunks.push(bytes);
+  replayBytes += bytes.length;
+  while (replayBytes > MAX_REPLAY_BYTES && replayChunks.length > 1) {
+    replayBytes -= replayChunks.shift().length;
+  }
+}
+
+function clearReplay() {
+  replayChunks = [];
+  replayBytes = 0;
+}
+
+function syncTerminalSize() {
+  if (!fitAddon || !term) return;
+  fitAddon.fit();
+  if (vm) {
+    vm.resize(term.cols, term.rows);
+  }
+}
+
+function mountTerminal(themeName, { replay = false } = {}) {
+  if (termInputDisposable) {
+    termInputDisposable.dispose();
+    termInputDisposable = null;
+  }
+  if (termResizeDisposable) {
+    termResizeDisposable.dispose();
+    termResizeDisposable = null;
+  }
+  if (term) {
+    try {
+      term.dispose();
+    } catch {
+      // ignore dispose errors
+    }
+    term = null;
+  }
+  terminalHost.innerHTML = "";
+
+  const palette = TERM_THEMES[themeName] || TERM_THEMES.dark;
+  term = new Terminal({
+    cursorBlink: true,
+    fontSize: currentFontSize,
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+    theme: palette,
+  });
+  fitAddon = new FitAddon();
+  term.loadAddon(fitAddon);
+  term.open(terminalHost);
+  fitAddon.fit();
+  if (typeof fitAddon.observeResize === "function") {
+    fitAddon.observeResize();
+  }
+
+  if (typeof term.onResize === "function") {
+    termResizeDisposable = term.onResize(({ cols, rows }) => {
+      if (vm) vm.resize(cols, rows);
+    });
+  }
+  termInputDisposable = term.onData((data) => {
+    if (vm) vm.write(data);
+  });
+
+  if (replay && replayChunks.length > 0) {
+    for (const chunk of replayChunks) {
+      term.write(chunk);
+    }
+  }
+  if (vm) {
+    vm.resize(term.cols, term.rows);
+  }
+}
+
+function applyTheme(theme, { remount = false } = {}) {
+  const name = theme === "light" ? "light" : "dark";
+  const isLight = name === "light";
+  document.documentElement.dataset.theme = name;
+  iconSun.classList.toggle("hidden", isLight);
+  iconMoon.classList.toggle("hidden", !isLight);
+  btnTheme.title = isLight ? "Switch to dark mode" : "Switch to light mode";
+  localStorage.setItem(THEME_STORAGE_KEY, name);
+  if (remount) {
+    mountTerminal(name, { replay: true });
+  }
+}
+
+applyTheme(initialTheme, { remount: false });
+mountTerminal(initialTheme, { replay: false });
+
+btnTheme.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  applyTheme(next, { remount: true });
+});
 
 function setStatus(state, text) {
   statusDot.className = `brand-dot ${state}`;
@@ -193,11 +336,8 @@ async function boot() {
     }
     vm = null;
   }
-  if (termInputDisposable) {
-    termInputDisposable.dispose();
-    termInputDisposable = null;
-  }
 
+  clearReplay();
   term.reset();
   setStatus("booting", "Checking browser support…");
 
@@ -214,7 +354,9 @@ async function boot() {
   const t0 = performance.now();
   const useWorker = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated;
   setStatus("booting", `Booting Debian trixie (${useWorker ? "worker" : "main"})…`);
-  term.writeln("\x1b[90m[lab] Loading unkernel.wasm + Debian trixie image…\x1b[0m");
+  const bootMsg = "\x1b[90m[lab] Loading unkernel.wasm + Debian trixie image…\x1b[0m\r\n";
+  recordOutput(bootMsg);
+  term.write(bootMsg);
 
   try {
     vm = await createKernel({
@@ -227,9 +369,9 @@ async function boot() {
     });
 
     vm.resize(term.cols, term.rows);
-    vm.onOutput((bytes) => term.write(bytes));
-    termInputDisposable = term.onData((data) => {
-      if (vm) vm.write(data);
+    vm.onOutput((bytes) => {
+      recordOutput(bytes);
+      if (term) term.write(bytes);
     });
 
     setStatus("booting", "Waiting for Linux shell…");
@@ -253,19 +395,6 @@ async function boot() {
   }
 }
 
-function syncTerminalSize() {
-  fitAddon.fit();
-  if (vm) {
-    vm.resize(term.cols, term.rows);
-  }
-}
-
-if (typeof term.onResize === "function") {
-  term.onResize(({ cols, rows }) => {
-    if (vm) vm.resize(cols, rows);
-  });
-}
-
 window.addEventListener("resize", syncTerminalSize);
 
 // Terminal font size controls
@@ -287,6 +416,35 @@ function setFontSize(nextSize) {
 btnFontDec.addEventListener("click", () => setFontSize(currentFontSize - 1));
 btnFontInc.addEventListener("click", () => setFontSize(currentFontSize + 1));
 updateFontButtons();
+
+// Left-pane lab doc font size controls (same 6-level increase cap)
+const GUIDE_FONT_DEFAULT = 14;
+const GUIDE_FONT_MIN = 10;
+const GUIDE_FONT_MAX = GUIDE_FONT_DEFAULT + 6; // 14..20
+const GUIDE_FONT_STORAGE_KEY = "unkernel-lab-guide-font-size";
+let currentGuideFontSize = Math.min(
+  GUIDE_FONT_MAX,
+  Math.max(GUIDE_FONT_MIN, Number(localStorage.getItem(GUIDE_FONT_STORAGE_KEY)) || GUIDE_FONT_DEFAULT)
+);
+
+function updateGuideFontButtons() {
+  btnGuideFontDec.disabled = currentGuideFontSize <= GUIDE_FONT_MIN;
+  btnGuideFontInc.disabled = currentGuideFontSize >= GUIDE_FONT_MAX;
+}
+
+function setGuideFontSize(nextSize) {
+  const clamped = Math.min(GUIDE_FONT_MAX, Math.max(GUIDE_FONT_MIN, nextSize));
+  currentGuideFontSize = clamped;
+  localStorage.setItem(GUIDE_FONT_STORAGE_KEY, String(currentGuideFontSize));
+  if (guideContent) {
+    guideContent.style.setProperty("--guide-font-size", `${currentGuideFontSize}px`);
+  }
+  updateGuideFontButtons();
+}
+
+setGuideFontSize(currentGuideFontSize);
+btnGuideFontDec.addEventListener("click", () => setGuideFontSize(currentGuideFontSize - 1));
+btnGuideFontInc.addEventListener("click", () => setGuideFontSize(currentGuideFontSize + 1));
 
 // Browser fingerprint modal
 async function computeBrowserFingerprint() {

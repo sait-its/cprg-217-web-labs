@@ -23,11 +23,29 @@
     <main class="workspace">
       <aside class="guide-pane">
         <nav class="tabs" role="tablist">
-          <button class="tab active" data-tab="overview">Overview</button>
-          <button class="tab" data-tab="part1">Part 1</button>
-          <button class="tab" data-tab="part2">Part 2</button>
-          <button class="tab" data-tab="part3">Part 3</button>
-          <button class="tab" data-tab="submit">Check &amp; Submit</button>
+          <div class="tab-list">
+            <button class="tab active" data-tab="overview">Overview</button>
+            <button class="tab" data-tab="part1">Part 1</button>
+            <button class="tab" data-tab="part2">Part 2</button>
+            <button class="tab" data-tab="part3">Part 3</button>
+            <button class="tab" data-tab="submit">Check &amp; Submit</button>
+          </div>
+          <div class="guide-font-controls">
+            <button class="icon-btn" id="btn-guide-font-dec" title="Decrease lab doc font size" aria-label="Decrease lab doc font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 18l4.2-10h1.6L15 18"/>
+                <path d="M6.8 14.5h6.4"/>
+                <path d="M15.5 7.5l2.5 2.5 2.5-2.5"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-guide-font-inc" title="Increase lab doc font size" aria-label="Increase lab doc font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19l5-12h2l5 12"/>
+                <path d="M6.2 14.8h7.6"/>
+                <path d="M16 9l2.5-2.5L21 9"/>
+              </svg>
+            </button>
+          </div>
         </nav>
 
         <div class="guide-content">
@@ -219,6 +237,15 @@ Error: Expected a folder, but received a file: evidence/settings.json</pre>
             <button class="mini-btn cmd-chip" data-cmd="nano ~/act1/file_detective.py"><code>nano</code></button>
             <button class="mini-btn cmd-chip" data-cmd="nvim ~/act1/file_detective.py"><code>nvim</code></button>
             <span class="toolbar-sep" aria-hidden="true"></span>
+            <button class="icon-btn" id="btn-theme" title="Switch to light mode" aria-label="Switch color theme">
+              <svg id="icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+              </svg>
+              <svg id="icon-moon" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+            </button>
             <button class="icon-btn" id="btn-fingerprint" title="Show browser fingerprint" aria-label="Show browser fingerprint">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
