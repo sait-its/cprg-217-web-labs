@@ -23,7 +23,7 @@ RUN fakeroot mmdebstrap \
     tar -xf /tmp/rootfs.tar -C /rootfs && \
     rm -f /tmp/rootfs.tar
 
-# 2. Download & unpack nano and tree (arm64) and their missing arm64 dependencies into /rootfs
+# 2. Download & unpack nano, vim, tree and their arm64 dependencies into /rootfs
 RUN mkdir -p /tmp/debs/partial && \
     apt-get \
       -o APT::Architecture=arm64 \
@@ -43,8 +43,9 @@ RUN mkdir -p /tmp/debs/partial && \
       -o Dir::State::status=/rootfs/var/lib/dpkg/status \
       -o Dir::Cache=/tmp/debs \
       -o Dir::Cache::archives=/tmp/debs \
-      install -y --download-only --no-install-recommends nano tree && \
+      install -y --download-only --no-install-recommends nano vim tree && \
     for deb in /tmp/debs/*.deb; do dpkg-deb -x "$deb" /rootfs; done && \
+    ln -s vim.basic /rootfs/usr/bin/vim && \
     rm -rf /tmp/debs /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/usr/share/doc/* /rootfs/usr/share/man/* /rootfs/usr/share/info/*
 
 # 2a. Install Python 3.15.2 (aarch64-unknown-linux-gnu standalone release) into /usr/local
@@ -61,13 +62,6 @@ urllib.request.urlretrieve(assets[0], '/tmp/python.tar.gz')" && \
     ln -sf /usr/local/bin/python3 /rootfs/usr/bin/python3 && \
     ln -sf /usr/local/bin/python3 /rootfs/usr/bin/python && \
     rm -rf /tmp/python.tar.gz /rootfs/usr/local/share/man
-
-# 2b. Install Neovim v0.12.6 (linux-arm64 official release tarball) into /usr/local
-ARG NVIM_VERSION=v0.12.6
-RUN python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-arm64.tar.gz', '/tmp/nvim.tar.gz')" && \
-    mkdir -p /rootfs/usr/local && \
-    tar -xzf /tmp/nvim.tar.gz --strip-components=1 -C /rootfs/usr/local && \
-    rm -rf /tmp/nvim.tar.gz /rootfs/usr/local/share/man
 
 # 3. Create unprivileged student user (uid 1000)
 RUN printf 'student:x:1000:1000:Student:/home/student:/bin/bash\n' >> /rootfs/etc/passwd && \

@@ -13,12 +13,13 @@ try {
   const res = await vm.exec("/bin/bash", [
     "-lc",
     [
+      "set -o pipefail",
       'grep -E "^(PRETTY_NAME|VERSION_CODENAME)=" /etc/os-release',
       "bash --version | head -n 1",
       "grep --version | head -n 1",
       "python --version",
       "nano --version | head -n 1",
-      "nvim --version | head -n 1",
+      "vim --version | head -n 1",
       "tree --version",
       "cd /home/student/act1 && tree . && python file_detective.py evidence hash",
     ].join(" && "),

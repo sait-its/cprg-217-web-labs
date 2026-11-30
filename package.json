@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5173",
+    "dev": "vite --host --port 5173",
     "build": "vite build",
-    "preview": "vite preview --port 4173",
+    "preview": "vite preview --host --port 4173",
     "build:image": "bash scripts/build-image.sh",
     "test:image": "node scripts/test-image.mjs"
   },

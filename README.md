@@ -8,7 +8,7 @@ It boots a real **Linux 7.x kernel** and **Debian 13 (trixie) `aarch64`** userla
 
 ## Features
 
-- **Real Linux in the browser (~350–700 ms boot):** Debian 13 (trixie) `arm64` with `bash 5.2`, `grep 3.11`, `tree 2.2`, `Python 3.15.2`, `nano 8.4`, and `Neovim v0.12.6`.
+- **Real Linux in the browser (~350–700 ms boot):** Debian 13 (trixie) `arm64` with `bash 5.2`, `grep 3.11`, `tree 2.2`, `Python 3.15.2`, `nano 8.4`, and Vim.
 - **Ghostty WASM terminal (`ghostty-web`):** Crisp `<canvas>` rendering, full ANSI color & Unicode box-drawing support, adjustable font size (`A⌄` / `A⌃`, persisted in `localStorage`), and dynamic PTY resize (`SIGWINCH`).
 - **Split-pane interactive lab guide:** Tabbed instructions (`Overview`, `Part 1`, `Part 2`, `Part 3`, `Check & Submit`), clickable command chips that execute directly in the live shell, and a draggable divider clamped between `1/3` and `1/2` of the viewport width.
 - **In-browser auto-grader (`vm.exec`):** Evaluates all 5 Activity 1 submission requirements directly inside the running VM (hash output, nonexistent folder error handling, file-instead-of-folder error handling, `--dedupe` duplicate detection, and read-only `evidence/` integrity).
@@ -53,7 +53,7 @@ flowchart LR
 ## Key Design Decisions
 
 ### 1. Client-Side Wasm Linux vs. Server Containers / Pyodide
-- **Why not Pyodide?** Students need real `bash`, `grep`, `tree`, `nano`/`nvim`, exit codes, and Linux filesystem semantics alongside Python — not a browser-only Python runtime.
+- **Why not Pyodide?** Students need real `bash`, `grep`, `tree`, `nano`/`vim`, exit codes, and Linux filesystem semantics alongside Python — not a browser-only Python runtime.
 - **Why not Docker/Kubernetes per student?** Running `unkernel` client-side eliminates server compute costs, cold container spin-up, and sandbox-escape risk while scaling statically to any class size.
 
 ### 2. Uncompressed EROFS (`mkfs.erofs -L kwroot`)
@@ -64,7 +64,7 @@ flowchart LR
 - Building `scripts/Dockerfile.image` works on standard `linux/amd64` Docker hosts without `--privileged` or host `binfmt_misc`:
   1. `fakeroot mmdebstrap --mode=chrootless --architectures=arm64 --variant=minbase --include=bash,grep` creates the base Debian trixie `arm64` rootfs natively.
   2. `apt-get --download-only` + `dpkg-deb -x` unpacks `nano` and `tree` (`arm64`) and their dependencies.
-  3. **Python 3.15.2** (`astral-sh/python-build-standalone`, `aarch64-unknown-linux-gnu-install_only_stripped`) and **Neovim v0.12.6** (`nvim-linux-arm64.tar.gz`) are extracted directly into `/usr/local`, giving modern versions beyond Debian's default repos.
+  3. **Python 3.15.2** (`astral-sh/python-build-standalone`, `aarch64-unknown-linux-gnu-install_only_stripped`) is extracted into `/usr/local`; Vim is installed from Debian packages alongside nano and tree.
 
 ### 4. Baked Lab Files & Resilient `python` Symlinks
 - Official `act1_files.zip` starter files (`scripts/act1/`) are baked directly into `/home/student/act1` inside the EROFS image rather than written at boot, keeping browser startup fast (~350–700 ms).

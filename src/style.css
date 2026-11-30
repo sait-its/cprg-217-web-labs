@@ -283,7 +283,12 @@ body.resizing {
   align-items: flex-end;
   gap: 2px;
   overflow-x: auto;
+  scrollbar-width: none;
   min-width: 0;
+}
+
+.tab-list::-webkit-scrollbar {
+  display: none;
 }
 
 .guide-font-controls {

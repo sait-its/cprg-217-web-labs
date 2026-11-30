@@ -131,6 +131,22 @@ let fitAddon = null;
 let termInputDisposable = null;
 let termResizeDisposable = null;
 
+// The terminal's container-level paste handler sends raw text, bypassing
+// bracketed paste. Route all clipboard pastes through the terminal API.
+terminalHost.addEventListener("paste", (event) => {
+  const text = event.clipboardData?.getData("text/plain");
+  if (!term || !text) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  term.paste(text);
+}, true);
+
+terminalHost.addEventListener("copy", (event) => {
+  if (!term?.hasSelection() || !event.clipboardData) return;
+  event.clipboardData.setData("text/plain", term.getSelection());
+  event.preventDefault();
+}, true);
+
 // Keep recent VM output chunks so switching dark/light theme can recreate ghostty-web cleanly with full scrollback
 const MAX_REPLAY_BYTES = 256 * 1024;
 let replayChunks = [];
