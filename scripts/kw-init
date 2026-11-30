@@ -1,0 +1,26 @@
+#!/bin/sh
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+mkdir -p /dev/pts /dev/shm /run /tmp
+mountpoint -q /dev/pts || mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts 2>/dev/null || true
+mountpoint -q /dev/shm || mount -t tmpfs -o mode=1777 tmpfs /dev/shm 2>/dev/null || true
+
+hostname unkernel-lab 2>/dev/null || true
+
+# Start unkernel's vsock tty/exec daemon so vm.exec() and vm.spawn() work
+if [ -x /usr/bin/kwbox ]; then
+  /usr/bin/kwbox tty serve >/dev/null 2>&1 &
+fi
+
+# Interactive login shell on the console
+export HOME=/home/student
+export USER=student
+export SHELL=/bin/bash
+export TERM="${TERM:-xterm-256color}"
+cd /home/student
+
+while true; do
+  su -s /bin/bash - student
+  echo ""
+  echo "[session ended — restarting shell]"
+done

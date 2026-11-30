@@ -1,0 +1,7 @@
+export PS1="\[\033[1;32m\]student@lab\[\033[0m\]:\[\033[1;34m\]\w\[\033[0m\]\$ "
+
+alias ll='ls -alF'
+alias la='ls -A'
+alias l='ls -CF'
+alias vi='nvim'
+alias vim='nvim'

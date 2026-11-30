@@ -1,0 +1,7 @@
+hostname,department,os,ip_address,status
+WS-101,Accounting,Windows 11 Enterprise,10.20.10.21,Active
+WS-102,Accounting,Windows 11 Enterprise,10.20.10.22,Active
+WS-103,IT Support,Windows 11 Enterprise,10.20.10.35,Active
+WS-104,Operations,Windows 11 Pro,10.20.10.44,Maintenance
+WS-105,HR,Windows 11 Enterprise,10.20.10.51,Active
+WS-106,IT Support,Ubuntu 26.04 LTS,10.20.10.60,Active

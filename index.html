@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CPRG217 · Activity 1: Python File Processing</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="status-dot"></span>
+        <h1>CPRG217 · Activity 1: Python File Processing</h1>
+      </div>
+      <div class="controls">
+        <span class="status-text" id="status-text">Initializing…</span>
+        <button id="btn-check" class="btn btn-accent" disabled>Run Checks</button>
+        <button id="btn-reset-lab" class="btn" disabled>Reset Lab Files</button>
+        <button id="btn-reset-disk" class="btn btn-danger" disabled>Factory Reset VM</button>
+        <button id="btn-restart" class="btn" disabled>Restart VM</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="guide-pane">
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-tab="overview">Overview</button>
+          <button class="tab" data-tab="part1">Part 1</button>
+          <button class="tab" data-tab="part2">Part 2</button>
+          <button class="tab" data-tab="part3">Part 3</button>
+          <button class="tab" data-tab="submit">Check &amp; Submit</button>
+        </nav>
+
+        <div class="guide-content">
+          <!-- OVERVIEW -->
+          <section class="tab-panel active" id="panel-overview">
+            <h2>Scenario</h2>
+            <p>
+              Someone on the operations team has been saving backups, notes, and exports into a shared folder with zero naming discipline. Nobody knows which files are unique and which ones are accidental copies hiding under different names.
+            </p>
+            <p>
+              Your lead handed you a starter script (<code>file_detective.py</code>) and an <code>evidence/</code> folder containing five files in <code>~/act1</code>. Upgrade it into a reliable, read-only CLI inspection tool that validates user input and flags duplicate candidates without touching a single byte of the original evidence.
+            </p>
+
+            <h3>Learning Objectives</h3>
+            <ul>
+              <li>Use <code>pathlib</code> to locate files and read their raw contents.</li>
+              <li>Explain how <code>argparse</code> processes positional arguments and optional flags.</li>
+              <li>Validate a folder path and handle invalid input cleanly.</li>
+              <li>Organize file information using lists and dictionaries.</li>
+              <li>Identify duplicate candidates by grouping filenames with matching hashes.</li>
+            </ul>
+
+            <h3>Activity Rules &amp; Scope</h3>
+            <ul class="rules-list">
+              <li><strong>Direct files only:</strong> Process only files directly inside the target folder. Do not search subfolders.</li>
+              <li><strong>Raw bytes only:</strong> Treat all files as raw bytes when calculating hashes. Do not parse CSV or JSON contents.</li>
+              <li><strong>Keep the evidence clean:</strong> Keep <code>file_detective.py</code> and any generated reports outside <code>evidence/</code>.</li>
+              <li><strong>Read-only reporting:</strong> Do not change, rename, or delete any files in <code>evidence/</code>.</li>
+              <li><strong>Hash disclaimer:</strong> MD5 is used here to practise file fingerprinting and is not a security guarantee.</li>
+            </ul>
+
+            <h3>Environment Tools</h3>
+            <p>Your Debian trixie Linux sandbox is ready in the terminal with <code>python</code> (Python 3.15.2), <code>bash</code>, <code>grep</code>, <code>nano</code>, and <code>nvim</code> (v0.12.6). Click any command chip in the guide to run it directly in the terminal.</p>
+            <div class="chip-row">
+              <button class="cmd-chip" data-cmd="cd ~/act1 && ls -la && ls -la evidence"><code>cd ~/act1 &amp;&amp; ls -la</code></button>
+              <button class="cmd-chip" data-cmd="nano ~/act1/file_detective.py"><code>nano ~/act1/file_detective.py</code></button>
+              <button class="cmd-chip" data-cmd="nvim ~/act1/file_detective.py"><code>nvim ~/act1/file_detective.py</code></button>
+            </div>
+          </section>
+
+          <!-- PART 1 -->
+          <section class="tab-panel" id="panel-part1">
+            <h2>Part 1 – Prepare and Investigate the Starter Script</h2>
+            <p>Your working folder <code>~/act1</code> is already provisioned with:</p>
+            <pre class="code-block">~/act1/
+├── evidence/
+│   ├── helpdesk_notes.txt
+│   ├── network_notes.txt
+│   ├── notes_backup.txt
+│   ├── settings.json
+│   └── workstation_list.csv
+└── file_detective.py</pre>
+
+            <h3>Step 1–2: Inspect <code>file_detective.py</code></h3>
+            <div class="chip-row">
+              <button class="cmd-chip" data-cmd="cd ~/act1 && cat -n file_detective.py"><code>cat -n file_detective.py</code></button>
+              <button class="cmd-chip" data-cmd="nano ~/act1/file_detective.py"><code>Edit in nano</code></button>
+              <button class="cmd-chip" data-cmd="nvim ~/act1/file_detective.py"><code>Edit in nvim</code></button>
+            </div>
+
+            <h3>Step 3–4: Run the Starter Script</h3>
+            <p>Run the starter script against <code>evidence</code> and observe the five lines printed in <code>filename MD5_HASH_VALUE</code> format:</p>
+            <div class="chip-row">
+              <button class="cmd-chip" data-cmd="cd ~/act1 && python file_detective.py evidence hash"><code>python file_detective.py evidence hash</code></button>
+            </div>
+
+            <h3>Step 5: Checkpoint Questions</h3>
+            <ul>
+              <li>What does <code>type=Path</code> do to the <code>folder</code> argument?</li>
+              <li>What does <code>iterdir()</code> return?</li>
+              <li>Why does the script check <code>is_file()</code>?</li>
+              <li>Why is <code>read_bytes()</code> appropriate for hashing different file types?</li>
+              <li>What does <code>hexdigest()</code> produce?</li>
+            </ul>
+            <div class="callout">
+              <strong>Checkpoint:</strong> Confirm that all five files are listed and identify the pair with matching MD5 hashes.
+            </div>
+          </section>
+
+          <!-- PART 2 -->
+          <section class="tab-panel" id="panel-part2">
+            <h2>Part 2 – Validate the Folder Path</h2>
+            <p>
+              Right now, <code>file_detective.py</code> assumes the supplied path exists and points to a folder. Add validation so bad input fails cleanly instead of crashing with a Python traceback.
+            </p>
+
+            <h3>Step 1: Observe Current Failures</h3>
+            <div class="chip-row">
+              <button class="cmd-chip" data-cmd="cd ~/act1 && python file_detective.py missing_folder hash"><code>python file_detective.py missing_folder hash</code></button>
+              <button class="cmd-chip" data-cmd="cd ~/act1 && python file_detective.py evidence/settings.json hash"><code>python file_detective.py evidence/settings.json hash</code></button>
+            </div>
+
+            <h3>Step 2: Add Validation Before <code>iterdir()</code></h3>
+            <p>Your script must:</p>
+            <ul>
+              <li>Check whether the path exists (<code>Path.exists()</code>).</li>
+              <li>Check whether the path is a directory (<code>Path.is_dir()</code>).</li>
+              <li>Display a clear message explaining the problem.</li>
+              <li>Exit with a <strong>nonzero</strong> exit status when validation fails.</li>
+              <li>Avoid displaying an unhandled Python traceback.</li>
+            </ul>
+            <p class="muted">
+              Hint: Use <code>parser.error("...")</code> or print to <code>sys.stderr</code> and call <code>sys.exit(1)</code>.
+            </p>
+
+            <h3>Step 3: Re-test Invalid Inputs</h3>
+            <pre class="code-block">Error: Folder does not exist: missing_folder
+Error: Expected a folder, but received a file: evidence/settings.json</pre>
+            <div class="chip-row">
+              <button class="cmd-chip" data-cmd="cd ~/act1 && python file_detective.py missing_folder hash; echo exit=$?"><code>Test missing_folder + exit code</code></button>
+              <button class="cmd-chip" data-cmd="cd ~/act1 && python file_detective.py evidence/settings.json hash; echo exit=$?"><code>Test file path + exit code</code></button>
+            </div>
+          </section>
+
+          <!-- PART 3 -->
+          <section class="tab-panel" id="panel-part3">
+            <h2>Part 3 – Identify Duplicate Files</h2>
+            <p>
+              Add an optional <code>--dedupe</code> flag that reports duplicate candidates sharing the same MD5 hash — <strong>read-only</strong>, without deleting any files.
+            </p>
+
+            <h3>Step 1: Add <code>--dedupe</code> Flag</h3>
+            <p>Add an optional argument <code>--dedupe</code> to <code>argparse</code> using <code>action="store_true"</code>.</p>
+
+            <h3>Step 2–3: Group Filenames by Hash</h3>
+            <ul>
+              <li>Calculate each file's hash <strong>only once</strong> (do not read files a second time).</li>
+              <li>Group filenames in a dictionary: <code>{md5_hash: [filename1, filename2, ...]}</code>.</li>
+              <li>A duplicate group has more than one filename (<code>len(files) &gt; 1</code>).</li>
+            </ul>
+
+            <h3>Step 4: Adjust Output Format</h3>
+            <ul>
+              <li><strong>Without <code>--dedupe</code>:</strong> Print all five filenames and their MD5 hashes (same as starter script).</li>
+              <li><strong>With <code>--dedupe</code>:</strong> Print only the duplicated files and their shared hash (do not print unique files). If none exist, print a message like <code>No duplicate files found.</code></li>
+            </ul>
+            <pre class="code-block">Duplicate files (MD5_HASH_VALUE):
+  helpdesk_notes.txt
+  notes_backup.txt</pre>
+
+            <h3>Step 5: Test Both Modes</h3>
+            <div class="chip-row">
+              <button class="cmd-chip" data-cmd="cd ~/act1 && python file_detective.py evidence hash"><code>... evidence hash</code></button>
+              <button class="cmd-chip" data-cmd="cd ~/act1 && python file_detective.py evidence hash --dedupe"><code>... evidence hash --dedupe</code></button>
+            </div>
+          </section>
+
+          <!-- CHECK & SUBMIT -->
+          <section class="tab-panel" id="panel-submit">
+            <h2>Automated Lab Checks</h2>
+            <p>
+              Run all five submission requirement checks directly inside your Debian trixie VM against <code>~/act1/file_detective.py</code>:
+            </p>
+            <div class="submit-actions">
+              <button id="btn-check-panel" class="btn btn-accent" disabled>Run All 5 Lab Checks</button>
+            </div>
+
+            <div id="check-summary" class="check-summary muted">
+              Click "Run All 5 Lab Checks" to evaluate your script.
+            </div>
+            <div id="check-results" class="check-results"></div>
+
+            <h3>Discussion Questions</h3>
+            <ol>
+              <li>Which two files were identified as duplicate candidates?</li>
+              <li>Why can files with different names have the same hash?</li>
+              <li>Does renaming a file change the hash calculated from its contents?</li>
+              <li>How does your script decide whether a hash group represents duplicates?</li>
+              <li>Why should the tool report duplicate candidates rather than automatically delete files?</li>
+            </ol>
+
+            <h3>References</h3>
+            <ul>
+              <li><a href="https://docs.python.org/3/library/pathlib.html" target="_blank" rel="noreferrer">Python <code>pathlib</code> documentation</a></li>
+              <li><a href="https://docs.python.org/3/library/argparse.html" target="_blank" rel="noreferrer">Python <code>argparse</code> documentation</a></li>
+              <li><a href="https://docs.python.org/3/library/hashlib.html" target="_blank" rel="noreferrer">Python <code>hashlib</code> documentation</a></li>
+            </ul>
+          </section>
+        </div>
+      </aside>
+
+      <div id="pane-resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize panels" tabindex="0"></div>
+
+      <section class="terminal-pane">
+        <div class="terminal-toolbar">
+          <span class="terminal-title">Debian 13 (trixie)</span>
+          <div class="terminal-quick">
+            <button class="mini-btn cmd-chip" data-cmd="cd ~/act1 && clear"><code>cd ~/act1</code></button>
+            <button class="mini-btn cmd-chip" data-cmd="nano ~/act1/file_detective.py"><code>nano</code></button>
+            <button class="mini-btn cmd-chip" data-cmd="nvim ~/act1/file_detective.py"><code>nvim</code></button>
+            <span class="toolbar-sep" aria-hidden="true"></span>
+            <button class="icon-btn" id="btn-fingerprint" title="Show browser fingerprint" aria-label="Show browser fingerprint">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+                <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+                <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+                <path d="M2 12a10 10 0 0 1 18-6"/>
+                <path d="M2 16h.01"/>
+                <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+                <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+                <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+                <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-font-dec" title="Decrease terminal font size" aria-label="Decrease terminal font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 18l4.2-10h1.6L15 18"/>
+                <path d="M6.8 14.5h6.4"/>
+                <path d="M15.5 7.5l2.5 2.5 2.5-2.5"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-font-inc" title="Increase terminal font size" aria-label="Increase terminal font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19l5-12h2l5 12"/>
+                <path d="M6.2 14.8h7.6"/>
+                <path d="M16 9l2.5-2.5L21 9"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="banner" class="banner hidden"></div>
+        <div id="terminal"></div>
+      </section>
+    </main>
+
+    <dialog id="confirm-dialog" class="confirm-dialog">
+      <form method="dialog" class="confirm-card">
+        <h2 id="confirm-title">Confirm Action</h2>
+        <p id="confirm-body"></p>
+        <div class="confirm-actions">
+          <button type="button" id="confirm-cancel" class="btn">Cancel</button>
+          <button type="button" id="confirm-ok" class="btn btn-danger-solid">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="fingerprint-dialog" class="confirm-dialog fp-dialog">
+      <div class="confirm-card">
+        <h2>Browser Fingerprint</h2>
+        <div class="fp-hash-row">
+          <code id="fp-hash">Computing…</code>
+          <button type="button" id="fp-copy" class="btn">Copy</button>
+        </div>
+        <pre id="fp-details" class="fp-details"></pre>
+        <div class="confirm-actions">
+          <button type="button" id="fp-close" class="btn">Close</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

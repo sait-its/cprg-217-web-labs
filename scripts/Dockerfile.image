@@ -1,0 +1,95 @@
+# Build a Debian trixie (arm64 / aarch64) EROFS image for unkernel
+# Builds fast on amd64 Docker hosts without needing binfmt_misc, qemu, or --privileged.
+FROM --platform=linux/amd64 debian:trixie-slim AS packer
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      mmdebstrap \
+      fakeroot \
+      erofs-utils \
+      ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1. Cross-bootstrap Debian trixie (arm64) minbase with bash & grep
+RUN fakeroot mmdebstrap \
+      --mode=chrootless \
+      --architectures=arm64 \
+      --variant=minbase \
+      --include=bash,grep \
+      trixie /tmp/rootfs.tar http://deb.debian.org/debian && \
+    mkdir -p /rootfs && \
+    tar -xf /tmp/rootfs.tar -C /rootfs && \
+    rm -f /tmp/rootfs.tar
+
+# 2. Download & unpack nano and tree (arm64) and their missing arm64 dependencies into /rootfs
+RUN mkdir -p /tmp/debs/partial && \
+    apt-get \
+      -o APT::Architecture=arm64 \
+      -o APT::Architectures=arm64 \
+      -o Dir::Etc::sourcelist=/rootfs/etc/apt/sources.list \
+      -o Dir::Etc::sourceparts=- \
+      -o Dir::State=/rootfs/var/lib/apt \
+      -o Dir::State::status=/rootfs/var/lib/dpkg/status \
+      -o Dir::Cache=/tmp/debs \
+      update && \
+    apt-get \
+      -o APT::Architecture=arm64 \
+      -o APT::Architectures=arm64 \
+      -o Dir::Etc::sourcelist=/rootfs/etc/apt/sources.list \
+      -o Dir::Etc::sourceparts=- \
+      -o Dir::State=/rootfs/var/lib/apt \
+      -o Dir::State::status=/rootfs/var/lib/dpkg/status \
+      -o Dir::Cache=/tmp/debs \
+      -o Dir::Cache::archives=/tmp/debs \
+      install -y --download-only --no-install-recommends nano tree && \
+    for deb in /tmp/debs/*.deb; do dpkg-deb -x "$deb" /rootfs; done && \
+    rm -rf /tmp/debs /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/usr/share/doc/* /rootfs/usr/share/man/* /rootfs/usr/share/info/*
+
+# 2a. Install Python 3.15.2 (aarch64-unknown-linux-gnu standalone release) into /usr/local
+ARG PYTHON_VERSION=3.15.2
+RUN python3 -c "import json, urllib.request; \
+rel = json.load(urllib.request.urlopen('https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest')); \
+assets = [a['browser_download_url'] for a in rel['assets'] if a['name'].startswith('cpython-${PYTHON_VERSION}+') and a['name'].endswith('-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz')]; \
+assert assets, f'No aarch64 asset found for Python ${PYTHON_VERSION}'; \
+print('Downloading', assets[0]); \
+urllib.request.urlretrieve(assets[0], '/tmp/python.tar.gz')" && \
+    mkdir -p /rootfs/usr/local && \
+    tar -xzf /tmp/python.tar.gz --strip-components=1 -C /rootfs/usr/local && \
+    ln -sf /usr/local/bin/python3 /rootfs/usr/local/bin/python && \
+    ln -sf /usr/local/bin/python3 /rootfs/usr/bin/python3 && \
+    ln -sf /usr/local/bin/python3 /rootfs/usr/bin/python && \
+    rm -rf /tmp/python.tar.gz /rootfs/usr/local/share/man
+
+# 2b. Install Neovim v0.12.6 (linux-arm64 official release tarball) into /usr/local
+ARG NVIM_VERSION=v0.12.6
+RUN python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-arm64.tar.gz', '/tmp/nvim.tar.gz')" && \
+    mkdir -p /rootfs/usr/local && \
+    tar -xzf /tmp/nvim.tar.gz --strip-components=1 -C /rootfs/usr/local && \
+    rm -rf /tmp/nvim.tar.gz /rootfs/usr/local/share/man
+
+# 3. Create unprivileged student user (uid 1000)
+RUN printf 'student:x:1000:1000:Student:/home/student:/bin/bash\n' >> /rootfs/etc/passwd && \
+    printf 'student:x:1000:\n' >> /rootfs/etc/group && \
+    printf 'student:*:20000:0:99999:7:::\n' >> /rootfs/etc/shadow && \
+    mkdir -p /rootfs/home/student /rootfs/usr/lib /rootfs/usr/local/sbin /rootfs/data /rootfs/dev/pts /rootfs/dev/shm /rootfs/run /rootfs/tmp
+
+# 4. Mark distro identity for unkernel's initramfs overlay
+RUN printf 'debiantrixie\n' > /rootfs/usr/lib/kw-distro && \
+    printf 'trixie-lab-7\n' > /rootfs/usr/lib/kw-image
+
+# 5. Bake official CPRG217 Activity 1 lab files into /home/student/act1
+COPY act1 /rootfs/home/student/act1
+COPY bashrc /rootfs/home/student/.bashrc
+RUN printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' > /rootfs/home/student/.bash_profile && \
+    chown -R 1000:1000 /rootfs/home/student
+
+# 6. unkernel init script: mounts devpts/shm, starts kwbox tty serve (for vm.exec/spawn), and opens interactive bash
+COPY kw-init /rootfs/usr/local/sbin/kw-init
+RUN chmod +x /rootfs/usr/local/sbin/kw-init
+
+# 7. Pack into an EROFS image labelled "kwroot" (required by unkernel's initramfs)
+# Uncompressed EROFS avoids multi-page vmap in unkernel's flat vmalloc and streams lazily via HTTP Range requests
+RUN mkdir -p /out && \
+    mkfs.erofs -L kwroot /out/debian-trixie.erofs /rootfs

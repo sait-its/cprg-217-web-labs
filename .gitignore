@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.wrangler/
+
+# Generated Linux rootfs / disk images (rebuild via `npm run build:image`)
+public/distros/*.erofs
+public/distros/*.ext4
+*.img
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# OS & editor files
+.DS_Store
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+.idea/

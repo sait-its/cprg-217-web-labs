@@ -1,0 +1,15 @@
+{
+  "environment": "staging",
+  "site_code": "CPRG-LAB-01",
+  "logging": {
+    "level": "INFO",
+    "retention_days": 30,
+    "path": "/var/log/file_detective.log"
+  },
+  "monitoring": {
+    "enabled": true,
+    "poll_interval_seconds": 60,
+    "alert_email": "ops-alerts@example.internal"
+  },
+  "read_only_mode": true
+}
