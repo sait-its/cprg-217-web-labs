@@ -152,3 +152,33 @@ This project is designed to deploy statically to Cloudflare with zero per-studen
        Cross-Origin-Embedder-Policy: require-corp
      ```
    - On the R2 bucket / Worker serving `debian-trixie.erofs`: allow `Range` requests via CORS and return `Cross-Origin-Resource-Policy: cross-origin`.
+
+## Docker Compose and Kubernetes
+
+The production container serves the static app and its Debian EROFS image together. The multi-stage build creates the root filesystem, builds the Vite app, and copies both into an nginx runtime. nginx serves byte-range requests and the cross-origin isolation headers needed by the browser VM. The image build downloads Debian packages and the Python standalone release, and can take some time. The EROFS builder currently requires an amd64 build platform (an arm64 host needs amd64 emulation).
+
+Run locally with Docker Compose:
+
+```bash
+docker compose up --build -d
+# Open http://localhost:8080
+docker compose logs -f web
+docker compose down
+```
+
+To build and publish an OCI-compatible container image for a cluster, replace the registry and tag with your own:
+
+```bash
+docker build -f scripts/Dockerfile.image --target web -t registry.example.com/unkernel-lab:1.0.0 .
+docker push registry.example.com/unkernel-lab:1.0.0
+```
+
+Update the image in `deploy/kubernetes.yaml` to the published reference, then deploy and access it:
+
+```bash
+kubectl apply -f deploy/kubernetes.yaml
+kubectl rollout status deployment/unkernel-lab
+kubectl port-forward service/unkernel-lab 8080:80
+```
+
+Open `http://localhost:8080`. For access beyond the local machine, configure an Ingress or other cluster networking with HTTPS. Any proxy or CDN in front of the service must preserve the isolation headers and HTTP range requests. The service is stateless; student sessions run in their browsers.

@@ -11,7 +11,7 @@ docker build \
   --target packer \
   -t "$IMAGE_TAG" \
   -f "$ROOT_DIR/scripts/Dockerfile.image" \
-  "$ROOT_DIR/scripts"
+  "$ROOT_DIR"
 
 CID="$(docker create "$IMAGE_TAG")"
 trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT

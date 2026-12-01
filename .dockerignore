@@ -1,0 +1,8 @@
+.git
+node_modules
+dist
+public/distros/*.erofs
+public/distros/*.ext4
+*.img
+.env
+.env.*

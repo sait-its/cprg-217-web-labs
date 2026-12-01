@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unkernel-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: unkernel-lab
+  template:
+    metadata:
+      labels:
+        app: unkernel-lab
+    spec:
+      containers:
+        - name: web
+          # Replace with the image pushed to your registry.
+          image: registry.example.com/unkernel-lab:1.0.0
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: unkernel-lab
+spec:
+  selector:
+    app: unkernel-lab
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  type: ClusterIP

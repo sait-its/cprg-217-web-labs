@@ -74,16 +74,32 @@ RUN printf 'debiantrixie\n' > /rootfs/usr/lib/kw-distro && \
     printf 'trixie-lab-7\n' > /rootfs/usr/lib/kw-image
 
 # 5. Bake official CPRG217 Activity 1 lab files into /home/student/act1
-COPY act1 /rootfs/home/student/act1
-COPY bashrc /rootfs/home/student/.bashrc
+COPY scripts/act1 /rootfs/home/student/act1
+COPY scripts/bashrc /rootfs/home/student/.bashrc
 RUN printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' > /rootfs/home/student/.bash_profile && \
     chown -R 1000:1000 /rootfs/home/student
 
 # 6. unkernel init script: mounts devpts/shm, starts kwbox tty serve (for vm.exec/spawn), and opens interactive bash
-COPY kw-init /rootfs/usr/local/sbin/kw-init
+COPY scripts/kw-init /rootfs/usr/local/sbin/kw-init
 RUN chmod +x /rootfs/usr/local/sbin/kw-init
 
 # 7. Pack into an EROFS image labelled "kwroot" (required by unkernel's initramfs)
 # Uncompressed EROFS avoids multi-page vmap in unkernel's flat vmalloc and streams lazily via HTTP Range requests
 RUN mkdir -p /out && \
     mkfs.erofs -L kwroot /out/debian-trixie.erofs /rootfs
+
+# Build the static site with the generated root filesystem included.
+FROM node:24-alpine AS web-build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html vite.config.js ./
+COPY src ./src
+COPY public ./public
+COPY --from=packer /out/debian-trixie.erofs ./public/distros/debian-trixie.erofs
+RUN npm run build
+
+FROM nginx:alpine AS web
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=web-build /app/dist /usr/share/nginx/html
+EXPOSE 8080

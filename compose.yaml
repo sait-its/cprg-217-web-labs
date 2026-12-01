@@ -1,0 +1,10 @@
+services:
+  web:
+    image: unkernel-lab:local
+    build:
+      context: .
+      dockerfile: scripts/Dockerfile.image
+      target: web
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
