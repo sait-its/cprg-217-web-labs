@@ -84,14 +84,41 @@ marker.write_text("official\\n", encoding="utf-8")
 /**
  * Run all 5 CPRG217 Activity 1 submission checks inside the VM via vm.exec().
  */
-export async function runLabChecks(vm) {
+export async function runLabChecks(vm, { onProgress = () => {} } = {}) {
+  const checks = [
+    ["part1", "hash evidence files", ["evidence", "hash"]],
+    ["part2_missing", "check a missing folder", ["missing_folder", "hash"]],
+    ["part2_file", "check a file path", ["evidence/settings.json", "hash"]],
+    ["part3_dedupe", "find duplicates", ["evidence", "hash", "--dedupe"]],
+  ];
+  const commandResults = [];
+  for (const [index, [id, label, args]] of checks.entries()) {
+    onProgress({ current: index + 1, total: 5, id, label });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60_000);
+    try {
+      const result = await vm.exec("python", [`${LAB_DIR}/file_detective.py`, ...args], {
+        cwd: LAB_DIR,
+        user: "student",
+        signal: controller.signal,
+      });
+      commandResults.push({ id, rc: result.exitCode, out: result.stdout, err: result.stderr });
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+      commandResults.push({ id, rc: null, out: "", err: "", timedOut: true });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const expectedJson = JSON.stringify({
     labDir: LAB_DIR,
     expectedHashes: EXPECTED_HASHES,
+    commandResults,
   });
 
   const pyGrader = `
-import hashlib, json, subprocess, sys
+import hashlib, json, sys
 from pathlib import Path
 
 cfg = json.loads(sys.stdin.read())
@@ -106,15 +133,11 @@ unique_names = ["network_notes.txt", "settings.json", "workstation_list.csv"]
 
 results = []
 
+command_results = iter(cfg["commandResults"])
+
 def run_cli(args):
-    p = subprocess.run(
-        ["python", str(script), *args],
-        cwd=str(lab),
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
-    return p.returncode, p.stdout, p.stderr
+    result = next(command_results)
+    return result["rc"], result["out"], result["err"]
 
 # 1. Hash all five evidence files
 rc, out, err = run_cli(["evidence", "hash"])
@@ -189,9 +212,16 @@ results.append({
               else f"Files={actual_files}, modified={modified}",
 })
 
+# A timeout is a failed check, including for checks expecting a nonzero exit.
+for result, command in zip(results, cfg["commandResults"]):
+    if command.get("timedOut"):
+        result["passed"] = False
+        result["detail"] = "The command did not finish within 60 seconds. It may be slow or waiting for input."
+
 print(json.dumps({"results": results, "expectedHashes": expected_hashes}))
 `;
 
+  onProgress({ current: 5, total: 5, id: "integrity", label: "verify evidence files" });
   const res = await vm.exec("python3", ["-c", pyGrader], {
     input: expectedJson,
     user: "student",

@@ -72,7 +72,7 @@ flowchart LR
 
 ### 5. Boot Readiness Synchronization
 - `createKernel()` resolves as soon as the kernel starts running, before `/init` finishes mounting `wda`/`wdb` and launching `kw-init`.
-- `src/main.js` awaits `vm.exec("true", [], { user: "student" })` before enabling lab controls and sending `cd ~/act1 && ls -la` to `vm.write()`, preventing early console input from racing with `kwblk` initialization.
+- `src/main.js` starts a student Bash session with `vm.spawn()` after the guest command service is ready. The web terminal connects to that session’s pseudo-terminal, which provides a controlling terminal and job control; it then opens `~/act1` and lists its files.
 
 ### 6. `ghostty-web` Terminal & Vite Configuration
 - Uses `ghostty-web` (`0.4.0`) for Ghostty's WASM VT100/xterm parser with an xterm.js-compatible API (`Terminal`, `FitAddon`, `options.fontSize`).

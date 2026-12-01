@@ -126,6 +126,7 @@ const terminalHost = document.getElementById("terminal");
 await initGhostty();
 
 let vm = null;
+let shell = null;
 let term = null;
 let fitAddon = null;
 let termInputDisposable = null;
@@ -169,8 +170,8 @@ function clearReplay() {
 function syncTerminalSize() {
   if (!fitAddon || !term) return;
   fitAddon.fit();
-  if (vm) {
-    vm.resize(term.cols, term.rows);
+  if (shell) {
+    shell.resize(term.cols, term.rows);
   }
 }
 
@@ -210,11 +211,11 @@ function mountTerminal(themeName, { replay = false } = {}) {
 
   if (typeof term.onResize === "function") {
     termResizeDisposable = term.onResize(({ cols, rows }) => {
-      if (vm) vm.resize(cols, rows);
+      if (shell) shell.resize(cols, rows);
     });
   }
   termInputDisposable = term.onData((data) => {
-    if (vm) vm.write(data);
+    writeShell(data);
   });
 
   if (replay && replayChunks.length > 0) {
@@ -222,9 +223,55 @@ function mountTerminal(themeName, { replay = false } = {}) {
       term.write(chunk);
     }
   }
-  if (vm) {
-    vm.resize(term.cols, term.rows);
+  if (shell) {
+    shell.resize(term.cols, term.rows);
   }
+}
+
+function writeShell(data) {
+  if (shell) {
+    shell.write(data).catch((error) => console.error("Terminal input failed:", error));
+  }
+}
+
+async function startShell(kernel, { initial = false } = {}) {
+  const pty = await kernel.spawn("/bin/bash", ["--login", "-i"], {
+    user: "student",
+    cols: term.cols,
+    rows: term.rows,
+  });
+  if (vm !== kernel) {
+    await pty.close();
+    return;
+  }
+  shell = pty;
+  const outputDone = pty.output.pipeTo(new WritableStream({
+    write(bytes) {
+      recordOutput(bytes);
+      if (term) term.write(bytes);
+    },
+  }));
+  outputDone.catch((error) => console.error("Terminal output failed:", error));
+  pty.ended.then(async () => {
+    if (vm !== kernel || shell !== pty) return;
+    shell = null;
+    term.writeln("\r\n[session ended — restarting shell]");
+    try {
+      await startShell(kernel);
+    } catch (error) {
+      if (vm === kernel) {
+        setStatus("error", "Terminal stopped");
+        showBanner(`Failed to restart terminal: ${error?.message ?? error}`);
+      }
+    }
+  }).catch((error) => {
+    if (vm === kernel && shell === pty) {
+      shell = null;
+      setStatus("error", "Terminal stopped");
+      showBanner(`Terminal connection failed: ${error?.message ?? error}`);
+    }
+  });
+  if (initial) await pty.write("cd ~/act1 && ls -la\n");
 }
 
 function applyTheme(theme, { remount = false } = {}) {
@@ -329,7 +376,11 @@ async function handleRunChecks() {
   checkResults.innerHTML = "";
 
   try {
-    const { results } = await runLabChecks(vm);
+    const { results } = await runLabChecks(vm, {
+      onProgress: ({ current, total, label }) => {
+        checkSummary.textContent = `Running check ${current} of ${total}: ${label}…`;
+      },
+    });
     renderCheckResults(results);
   } catch (err) {
     checkSummary.className = "check-summary some-fail";
@@ -345,12 +396,14 @@ async function boot() {
   setControlsEnabled(false);
 
   if (vm) {
+    const oldVm = vm;
+    vm = null;
+    shell = null;
     try {
-      await vm.stop();
+      await oldVm.stop();
     } catch {
       // ignore stop errors
     }
-    vm = null;
   }
 
   clearReplay();
@@ -384,21 +437,12 @@ async function boot() {
       },
     });
 
-    vm.resize(term.cols, term.rows);
-    vm.onOutput((bytes) => {
-      recordOutput(bytes);
-      if (term) term.write(bytes);
-    });
-
     setStatus("booting", "Waiting for Linux shell…");
-    await vm.exec("true", [], { user: "student" });
+    await startShell(vm, { initial: true });
 
     const elapsed = Math.round(performance.now() - t0);
     setStatus("ready", `Ready (${elapsed} ms · ${useWorker ? "Worker" : "Main"})`);
     setControlsEnabled(true);
-
-    // Move interactive shell into ~/act1 (files are baked into the EROFS image)
-    vm.write("cd ~/act1 && ls -la\n");
 
     vm.exited.then(({ code, kind }) => {
       setStatus("error", `VM exited (${kind}, code ${code})`);
@@ -594,7 +638,7 @@ document.querySelectorAll(".cmd-chip").forEach((btn) => {
     if (!vm) return;
     const cmd = btn.getAttribute("data-cmd");
     if (cmd) {
-      vm.write(cmd + "\n");
+      writeShell(cmd + "\n");
       term.focus();
     }
   });
@@ -617,7 +661,7 @@ btnResetLab.addEventListener("click", async () => {
   btnResetLab.disabled = true;
   try {
     await provisionLabFiles(vm, { force: true });
-    vm.write("cd ~/act1 && echo '[lab] Restored starter file_detective.py and evidence/'\n");
+    writeShell("cd ~/act1 && echo '[lab] Restored starter file_detective.py and evidence/'\n");
     term.focus();
   } catch (err) {
     showBanner(`Reset failed: ${err?.message ?? err}`);
@@ -641,12 +685,14 @@ btnResetDisk.addEventListener("click", async () => {
   if (!ok) return;
 
   if (vm) {
+    const oldVm = vm;
+    vm = null;
+    shell = null;
     try {
-      await vm.stop();
+      await oldVm.stop();
     } catch {
       // ignore
     }
-    vm = null;
   }
   setStatus("booting", "Factory resetting VM disk…");
   try {
