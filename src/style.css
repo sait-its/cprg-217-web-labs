@@ -139,9 +139,13 @@ code {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 6px 11px;
-  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+}
+
+.btn,
+.fp-hash-row code {
+  font-size: 12px;
 }
 
 .btn:hover:not(:disabled) {
@@ -593,26 +597,10 @@ body.resizing {
 .fp-hash-row code {
   flex: 1;
   padding: 8px 10px;
-  font-size: 12px;
   word-break: break-all;
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--code-accent);
-}
-
-.fp-details {
-  margin: 0;
-  padding: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11.5px;
-  color: var(--muted);
-  white-space: pre-wrap;
-  word-break: break-word;
-  max-height: 260px;
-  overflow-y: auto;
 }
 
 #terminal {

@@ -13,7 +13,7 @@ It boots a real **Linux 7.x kernel** and **Debian 13 (trixie) `aarch64`** userla
 - **Split-pane interactive lab guide:** Tabbed instructions (`Overview`, `Part 1`, `Part 2`, `Part 3`, `Check & Submit`), clickable command chips that execute directly in the live shell, and a draggable divider clamped between `1/3` and `1/2` of the viewport width.
 - **In-browser auto-grader (`vm.exec`):** Evaluates all 5 Activity 1 submission requirements directly inside the running VM (hash output, nonexistent folder error handling, file-instead-of-folder error handling, `--dedupe` duplicate detection, and read-only `evidence/` integrity).
 - **Persistent workspace + safe resets:** Student edits persist across reloads in an IndexedDB-backed `ext4` overlay disk, with confirmation-gated **Reset Lab Files** and **Factory Reset VM** controls.
-- **Browser fingerprint inspector:** Computes a SHA-256 browser/environment fingerprint and displays runtime capabilities (`crossOriginIsolated`, WebAssembly JSPI, WebGL renderer, screen, timezone).
+- **Browser fingerprint inspector:** Displays the first 32 hexadecimal characters of a SHA-256 fingerprint computed from browser and environment characteristics.
 
 ---
 
@@ -182,3 +182,9 @@ kubectl port-forward service/unkernel-lab 8080:80
 ```
 
 Open `http://localhost:8080`. For access beyond the local machine, configure an Ingress or other cluster networking with HTTPS. Any proxy or CDN in front of the service must preserve the isolation headers and HTTP range requests. The service is stateless; student sessions run in their browsers.
+
+### Publish a multi-platform image
+
+Log in with `docker login`, then run `./build-oci-image.sh`. It builds and pushes `hongsait/cprg-217-web-labs` for `linux/amd64` and `linux/arm64` under both `latest` and a dated tag such as `20261201.1`. The date uses the build host's local timezone. The script checks all Docker Hub tag pages and increments the highest number for that date; it stops if the lookup fails. For a private repository, set `DOCKER_HUB_TOKEN` to a Docker Hub API bearer token with repository access. Docker login is still required for the push.
+
+Docker Buildx and Python 3 are required. The script creates a reusable Docker container builder named `cprg-217-multiplatform` if necessary; set `BUILDX_BUILDER` to use another builder. The root filesystem packer runs on `linux/amd64`, so an arm64-only builder needs amd64 emulation or an amd64 build node. Run only one publishing process at a time: Docker Hub tag lookup and publishing are not an atomic reservation, so concurrent builds can select the same date tag.

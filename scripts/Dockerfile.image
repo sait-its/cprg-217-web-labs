@@ -1,6 +1,7 @@
 # Build a Debian trixie (arm64 / aarch64) EROFS image for unkernel
 # Builds fast on amd64 Docker hosts without needing binfmt_misc, qemu, or --privileged.
-FROM --platform=linux/amd64 debian:trixie-slim AS packer
+ARG PACKER_PLATFORM=linux/amd64
+FROM --platform=$PACKER_PLATFORM debian:trixie-slim AS packer
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -89,7 +90,7 @@ RUN mkdir -p /out && \
     mkfs.erofs -L kwroot /out/debian-trixie.erofs /rootfs
 
 # Build the static site with the generated root filesystem included.
-FROM node:24-alpine AS web-build
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web-build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

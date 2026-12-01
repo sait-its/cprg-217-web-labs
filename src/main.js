@@ -1,6 +1,7 @@
 import "./style.css";
 
 import { FitAddon, init as initGhostty, Terminal } from "ghostty-web";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { checkSupport, createKernel, resetDataDisk } from "unkernel/web";
 import { LAB_DIR, provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
@@ -27,7 +28,6 @@ const guideContent = document.querySelector(".guide-content");
 
 const fpDialog = document.getElementById("fingerprint-dialog");
 const fpHashEl = document.getElementById("fp-hash");
-const fpDetailsEl = document.getElementById("fp-details");
 const fpCopyBtn = document.getElementById("fp-copy");
 const fpCloseBtn = document.getElementById("fp-close");
 
@@ -463,7 +463,7 @@ btnGuideFontDec.addEventListener("click", () => setGuideFontSize(currentGuideFon
 btnGuideFontInc.addEventListener("click", () => setGuideFontSize(currentGuideFontSize + 1));
 
 // Browser fingerprint modal
-async function computeBrowserFingerprint() {
+function computeBrowserFingerprint() {
   let webglRenderer = "unavailable";
   try {
     const canvas = document.createElement("canvas");
@@ -493,29 +493,41 @@ async function computeBrowserFingerprint() {
   };
 
   const encoded = new TextEncoder().encode(JSON.stringify(info));
-  const digest = await crypto.subtle.digest("SHA-256", encoded);
-  const hash = Array.from(new Uint8Array(digest))
+  const hash = Array.from(sha256(encoded))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-  return { hash, info };
+  return hash.slice(0, 32);
 }
 
-btnFingerprint.addEventListener("click", async () => {
+btnFingerprint.addEventListener("click", () => {
   fpHashEl.textContent = "Computing…";
-  fpDetailsEl.textContent = "";
+  fpCopyBtn.disabled = true;
   fpCopyBtn.textContent = "Copy";
   fpDialog.showModal();
-  const { hash, info } = await computeBrowserFingerprint();
-  fpHashEl.textContent = hash;
-  fpDetailsEl.textContent = Object.entries(info)
-    .map(([k, v]) => `${k}: ${v}`)
-    .join("\n");
+  try {
+    fpHashEl.textContent = computeBrowserFingerprint();
+    fpCopyBtn.disabled = false;
+  } catch (error) {
+    console.error("Failed to compute browser fingerprint", error);
+    fpHashEl.textContent = "Unable to compute fingerprint.";
+  }
 });
 
 fpCopyBtn.addEventListener("click", async () => {
   try {
-    await navigator.clipboard.writeText(fpHashEl.textContent);
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(fpHashEl.textContent);
+    } else {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(fpHashEl);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const copied = document.execCommand("copy");
+      selection.removeAllRanges();
+      if (!copied) throw new Error("Copy failed");
+    }
     fpCopyBtn.textContent = "Copied!";
     setTimeout(() => {
       fpCopyBtn.textContent = "Copy";
