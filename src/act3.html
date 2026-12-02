@@ -13,7 +13,6 @@
 <h2>Equipment and Materials</h2>
 <ul>
 <li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
-<li>A text editor (such as nano, vim, or neovim)</li>
 </ul>
 <h2>Scenario</h2>
 <p>The infrastructure team just handed you access to a headless Linux virtual machine and asked for a quick baseline audit before deploying a new internal service: What CPU is it running? How many cores and how much RAM does it have? How full is the root disk? Who has local accounts on the box?</p>
@@ -117,14 +116,15 @@ student:x:1000:1000:Student User:/home/student:/bin/bash</pre>
 </section>
 <section class="tab-panel" id="panel-submit">
 <h2>Submission Requirements</h2>
-<p>Demonstrate the following to your instructor:</p>
-<ul>
-<li>VM&#x27;s CPU model name and total core count.</li>
-<li>VM memory’s swap row.</li>
-<li>Show which physical/device filesystem has the lowest percentage used.</li>
-<li>Show current user’s row in /etc/passwd.</li>
-<li>Pipe user’s row in in /etc/passwd into cut and output 3rd column that represents user id.</li>
-</ul>
+<p>Demonstrate the following tasks to your instructor using a single-line command (one-liner) for each item:</p>
+<ol>
+<li>Display the VM&#x27;s CPU Byte Order.</li>
+<li>Display only the Swap row from the VM&#x27;s memory usage summary.</li>
+<li>Identify the physical device filesystem with the lowest disk usage percentage.</li>
+<li>Display the current user’s entry in /etc/passwd.</li>
+<li>Extract and display only the current user’s User ID (UID), the 3rd field separated by colon (:) in /etc/passwd, by piping the previous output into cut.</li>
+</ol>
+<p>Save all five one-line commands into a text file named <code>act3_cmds.txt</code>. Submit your completed <code>act3_cmds.txt</code> to D2L before the due date.</p>
 <p>While collaborating and helping each other learn is encouraged, never share your code with other students. If you use AI assistance, use it only to clarify concepts or troubleshoot specific problems. Test every suggestion and make sure you fully understand the resulting implementation.</p>
 <h2>References</h2>
 <ul>

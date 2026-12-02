@@ -7,6 +7,11 @@ mountpoint -q /dev/shm || mount -t tmpfs -o mode=1777 tmpfs /dev/shm 2>/dev/null
 
 hostname unkernel-lab 2>/dev/null || true
 
+# Expose realistic ARM Vendor ID (0x41) and Model name (0xd0b = Cortex-A76) for lscpu
+if [ -r /proc/cpuinfo ]; then
+  sed -e 's/^CPU implementer.*/CPU implementer	: 0x41/'       -e 's/^CPU part.*/CPU part	: 0xd0b/'       /proc/cpuinfo > /run/cpuinfo 2>/dev/null &&     mount --bind /run/cpuinfo /proc/cpuinfo 2>/dev/null || true
+fi
+
 # Start unkernel's vsock tty/exec daemon so vm.exec() and vm.spawn() work
 if [ -x /usr/bin/kwbox ]; then
   /usr/bin/kwbox tty serve >/dev/null 2>&1 &
