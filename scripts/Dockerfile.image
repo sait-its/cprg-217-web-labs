@@ -46,17 +46,16 @@ RUN mkdir -p /tmp/debs/partial && \
       -o Dir::Cache::archives=/tmp/debs \
       install -y --download-only --no-install-recommends nano vim tree procps cron && \
     for deb in /tmp/debs/*.deb; do dpkg-deb -x "$deb" /rootfs; done && \
-    ln -s vim.basic /rootfs/usr/bin/vim && \
+    ln -sf vim.basic /rootfs/usr/bin/vim && \
     rm -rf /tmp/debs /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/usr/share/doc/* /rootfs/usr/share/man/* /rootfs/usr/share/info/*
 
-# 2a. Install Python 3.15.2 (aarch64-unknown-linux-gnu standalone release) into /usr/local
+# 2a. Install Python 3.15.2 (aarch64-unknown-linux-gnu standalone release, pinned tag) into /usr/local
 ARG PYTHON_VERSION=3.15.2
-RUN python3 -c "import json, urllib.request; \
-rel = json.load(urllib.request.urlopen('https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest')); \
-assets = [a['browser_download_url'] for a in rel['assets'] if a['name'].startswith('cpython-${PYTHON_VERSION}+') and a['name'].endswith('-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz')]; \
-assert assets, f'No aarch64 asset found for Python ${PYTHON_VERSION}'; \
-print('Downloading', assets[0]); \
-urllib.request.urlretrieve(assets[0], '/tmp/python.tar.gz')" && \
+ARG PYTHON_BUILD_TAG=20261124
+RUN python3 -c "import urllib.request; \
+url = 'https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_BUILD_TAG}/cpython-${PYTHON_VERSION}%2B${PYTHON_BUILD_TAG}-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz'; \
+print('Downloading', url); \
+urllib.request.urlretrieve(url, '/tmp/python.tar.gz')" && \
     mkdir -p /rootfs/usr/local && \
     tar -xzf /tmp/python.tar.gz --strip-components=1 -C /rootfs/usr/local && \
     ln -sf /usr/local/bin/python3 /rootfs/usr/local/bin/python && \
@@ -72,13 +71,17 @@ RUN printf 'student:x:1000:1000:Student:/home/student:/bin/bash\n' >> /rootfs/et
 
 # 4. Mark distro identity for unkernel's initramfs overlay
 RUN printf 'debiantrixie\n' > /rootfs/usr/lib/kw-distro && \
-    printf 'trixie-lab-9\n' > /rootfs/usr/lib/kw-image
+    printf 'trixie-lab-10\n' > /rootfs/usr/lib/kw-image
 
-# 5. Bake official CPRG217 Activity 1 lab files into /home/student/act1
-COPY scripts/act1 /rootfs/home/student/act1
+# 5. Bake official CPRG217 lab files (read-only templates in /usr/share/cprg217 + student workspaces)
+COPY scripts/act1 /rootfs/usr/share/cprg217/act1
 COPY scripts/act7 /rootfs/home/student/activity7
 COPY scripts/act8_files.zip /tmp/act8_files.zip
-RUN python3 -m zipfile -e /tmp/act8_files.zip /rootfs/home/student/act8 && \
+RUN mkdir -p /rootfs/usr/share/cprg217/act8 /rootfs/home/student/act1 /rootfs/home/student/act8 && \
+    python3 -m zipfile -e /tmp/act8_files.zip /rootfs/usr/share/cprg217/act8 && \
+    rm -f /tmp/act8_files.zip && \
+    cp -a /rootfs/usr/share/cprg217/act1/. /rootfs/home/student/act1/ && \
+    cp -a /rootfs/usr/share/cprg217/act8/. /rootfs/home/student/act8/ && \
     mkdir -p /rootfs/home/student/activity7/reports /rootfs/home/student/activity7/logs && \
     chmod 755 /rootfs/home/student/activity7/daily-report.sh
 
@@ -100,7 +103,7 @@ RUN mkdir -p /out && \
     mkfs.erofs -L kwroot /out/debian-trixie.erofs /rootfs
 
 # Build the static site with the generated root filesystem included.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS web-build
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web-build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

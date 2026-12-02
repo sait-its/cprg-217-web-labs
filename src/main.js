@@ -148,6 +148,8 @@ function mountTerminal() {
   }
   if (term) {
     try {
+      // Wipe ghostty-vt.wasm cell memory before freeing (createTerminal can reuse freed heap blocks)
+      term.write("\x1b[?1049l\x1b[2J\x1b[3J\x1b[H");
       term.dispose();
     } catch {
       // ignore dispose errors
@@ -167,6 +169,7 @@ function mountTerminal() {
   term.loadAddon(fitAddon);
   term.open(terminalHost);
   fitAddon.fit();
+  term.write("\x1b[2J\x1b[3J\x1b[H");
   if (typeof fitAddon.observeResize === "function") {
     fitAddon.observeResize();
   }
@@ -243,7 +246,6 @@ function applyTheme(theme) {
 }
 
 applyTheme(initialTheme);
-mountTerminal();
 
 btnTheme.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -387,7 +389,7 @@ async function boot() {
     }
   }
 
-  term.reset();
+  mountTerminal();
   setStatus("booting", "Checking browser support…");
 
   const support = await checkSupport();
@@ -667,7 +669,6 @@ btnResetLab?.addEventListener("click", async () => {
 });
 
 btnRestart.addEventListener("click", () => {
-  term.clear();
   boot();
 });
 
@@ -682,7 +683,6 @@ btnResetDisk.addEventListener("click", async () => {
   if (!ok) return;
 
   setControlsEnabled(false);
-  term.clear();
   if (vm) {
     const oldVm = vm;
     vm = null;

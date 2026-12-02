@@ -29,3 +29,7 @@ pnpm-debug.log*
 !.vscode/extensions.json
 .idea/
 !/scripts/act8_files.zip
+
+# Python bytecode
+__pycache__/
+*.pyc
