@@ -96,27 +96,7 @@ const TERM_THEMES = {
     brightCyan: "#56d4dd",
     brightWhite: "#f0f6fc",
   },
-  light: {
-    background: "#ffffff",
-    foreground: "#1f2328",
-    cursor: "#1a7f37",
-    black: "#24292f",
-    red: "#cf222e",
-    green: "#116329",
-    yellow: "#4d2d00",
-    blue: "#0969da",
-    magenta: "#8250df",
-    cyan: "#1b7c83",
-    white: "#6e7781",
-    brightBlack: "#57606a",
-    brightRed: "#a40e26",
-    brightGreen: "#1a7f37",
-    brightYellow: "#633c01",
-    brightBlue: "#218bff",
-    brightMagenta: "#a475f9",
-    brightCyan: "#3192aa",
-    brightWhite: "#8c959f",
-  },
+
 };
 
 // Theme toggle (defaults to dark)
@@ -149,25 +129,6 @@ terminalHost.addEventListener("copy", (event) => {
   event.preventDefault();
 }, true);
 
-// Keep recent VM output chunks so switching dark/light theme can recreate ghostty-web cleanly with full scrollback
-const MAX_REPLAY_BYTES = 256 * 1024;
-let replayChunks = [];
-let replayBytes = 0;
-
-function recordOutput(chunk) {
-  const bytes = typeof chunk === "string" ? new TextEncoder().encode(chunk) : new Uint8Array(chunk);
-  replayChunks.push(bytes);
-  replayBytes += bytes.length;
-  while (replayBytes > MAX_REPLAY_BYTES && replayChunks.length > 1) {
-    replayBytes -= replayChunks.shift().length;
-  }
-}
-
-function clearReplay() {
-  replayChunks = [];
-  replayBytes = 0;
-}
-
 function syncTerminalSize() {
   if (!fitAddon || !term) return;
   fitAddon.fit();
@@ -176,7 +137,7 @@ function syncTerminalSize() {
   }
 }
 
-function mountTerminal(themeName, { replay = false } = {}) {
+function mountTerminal() {
   if (termInputDisposable) {
     termInputDisposable.dispose();
     termInputDisposable = null;
@@ -195,7 +156,7 @@ function mountTerminal(themeName, { replay = false } = {}) {
   }
   terminalHost.innerHTML = "";
 
-  const palette = TERM_THEMES[themeName] || TERM_THEMES.dark;
+  const palette = TERM_THEMES.dark;
   term = new Terminal({
     cursorBlink: true,
     fontSize: currentFontSize,
@@ -219,11 +180,6 @@ function mountTerminal(themeName, { replay = false } = {}) {
     writeShell(data);
   });
 
-  if (replay && replayChunks.length > 0) {
-    for (const chunk of replayChunks) {
-      term.write(chunk);
-    }
-  }
   if (shell) {
     shell.resize(term.cols, term.rows);
   }
@@ -249,7 +205,6 @@ async function startShell(kernel, { initial = false } = {}) {
   const outputDone = pty.output.pipeTo(new WritableStream({
     write(bytes) {
       if (vm !== kernel || shell !== pty) return;
-      recordOutput(bytes);
       if (term) term.write(bytes);
     },
   }));
@@ -276,7 +231,7 @@ async function startShell(kernel, { initial = false } = {}) {
   if (initial) await pty.write(`cd ~/${folder} && ls -la\n`);
 }
 
-function applyTheme(theme, { remount = false } = {}) {
+function applyTheme(theme) {
   const name = theme === "light" ? "light" : "dark";
   const isLight = name === "light";
   document.documentElement.dataset.theme = name;
@@ -284,17 +239,15 @@ function applyTheme(theme, { remount = false } = {}) {
   iconMoon.classList.toggle("hidden", !isLight);
   btnTheme.title = isLight ? "Switch to dark mode" : "Switch to light mode";
   localStorage.setItem(THEME_STORAGE_KEY, name);
-  if (remount) {
-    mountTerminal(name, { replay: true });
-  }
+  terminalHost.classList.toggle("terminal-light", isLight);
 }
 
-applyTheme(initialTheme, { remount: false });
-mountTerminal(initialTheme, { replay: false });
+applyTheme(initialTheme);
+mountTerminal();
 
 btnTheme.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-  applyTheme(next, { remount: true });
+  applyTheme(next);
 });
 
 function setStatus(state, text) {
@@ -434,7 +387,6 @@ async function boot() {
     }
   }
 
-  clearReplay();
   term.reset();
   setStatus("booting", "Checking browser support…");
 
@@ -452,7 +404,6 @@ async function boot() {
   const useWorker = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated;
   setStatus("booting", `Booting Debian trixie (${useWorker ? "worker" : "main"})…`);
   const bootMsg = "\x1b[90m[lab] Loading unkernel.wasm + Debian trixie image…\x1b[0m\r\n";
-  recordOutput(bootMsg);
   term.write(bootMsg);
 
   try {
@@ -716,7 +667,6 @@ btnResetLab?.addEventListener("click", async () => {
 });
 
 btnRestart.addEventListener("click", () => {
-  clearReplay();
   term.clear();
   boot();
 });
@@ -732,7 +682,6 @@ btnResetDisk.addEventListener("click", async () => {
   if (!ok) return;
 
   setControlsEnabled(false);
-  clearReplay();
   term.clear();
   if (vm) {
     const oldVm = vm;

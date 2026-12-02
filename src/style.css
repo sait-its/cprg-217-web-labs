@@ -681,3 +681,5 @@ body.resizing {
 .tab-list { flex-wrap: wrap; }
 
 .guide-content a { overflow-wrap: anywhere; }
+
+.terminal-light canvas { filter: invert(1) hue-rotate(180deg); }
