@@ -1,6 +1,6 @@
 # unkernel-lab
 
-A browser-based Linux lab environment for learning **Python** and **Bash** — currently configured for **CPRG217 Scripting · Activity 1: Python File Processing**.
+A browser-based Linux lab environment for learning **Python** and **Bash** for **CPRG217 Scripting**. The landing page opens five activities: Python File Processing (1), Project Workspace Builder (2), Linux System Information Collector (3), Scheduled System Reporting (7), and Broken Automation Rescue (8). Each activity has a direct link (for example, <code>?lab=act7</code>) and its own folder in the shared student home directory.
 
 It boots a real **Linux 7.x kernel** and **Debian 13 (trixie) `aarch64`** userland entirely inside the student's browser tab using WebAssembly ([`pithings/unkernel`](https://github.com/pithings/unkernel)) and renders the interactive terminal with [`coder/ghostty-web`](https://github.com/coder/ghostty-web). No backend containers, VMs, or per-student server compute are required.
 
@@ -72,7 +72,7 @@ flowchart LR
 
 ### 5. Boot Readiness Synchronization
 - `createKernel()` resolves as soon as the kernel starts running, before `/init` finishes mounting `wda`/`wdb` and launching `kw-init`.
-- `src/main.js` starts a student Bash session with `vm.spawn()` after the guest command service is ready. The web terminal connects to that session’s pseudo-terminal, which provides a controlling terminal and job control; it then opens `~/act1` and lists its files.
+- `src/main.js` starts a student Bash session with `vm.spawn()` after the guest command service is ready. The web terminal connects to that session’s pseudo-terminal, which provides a controlling terminal and job control; it then opens the selected activity folder and lists its files.
 
 ### 6. `ghostty-web` Terminal & Vite Configuration
 - Uses `ghostty-web` (`0.4.0`) for Ghostty's WASM VT100/xterm parser with an xterm.js-compatible API (`Terminal`, `FitAddon`, `options.fontSize`).

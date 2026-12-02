@@ -1,0 +1,204 @@
+<section class="tab-panel active" id="panel-overview">
+<h2>Introduction</h2>
+<p>Setting up the same folder structure and starter files manually every time a new project starts is repetitive and error-prone—it is easy to forget a folder, misspell a directory name, or accidentally overwrite existing work.</p>
+<p>In this activity, you will build a working Bash script named create-workspace.sh from scratch using a small set of core Linux commands. You will start with fixed values to test your folder-creation workflow; upgrade the script to accept two command-line arguments (a project name and a destination folder); generate a personalized README.txt; add a safety check so existing workspaces are never overwritten; and verify your script with a short test suite.</p>
+<p>By the end of this activity, you should be able to:</p>
+<ul>
+<li>Create and execute a Bash script with a proper shebang.</li>
+<li>Store and reference values using Bash variables and positional arguments ($1, $2).</li>
+<li>Safely handle folder and project names containing spaces using proper quotation marks.</li>
+<li>Automate repetitive directory creation with a for loop.</li>
+<li>Use conditional checks (if) to validate argument counts and prevent overwriting existing files.</li>
+<li>Generate a multi-line text file dynamically using command substitution and a here-document (cat &lt;&lt;EOF).</li>
+</ul>
+<p>Be prepared to apply the concepts and skills covered in this activity on quizzes, assignments, and other course assessments. The tasks you complete here provide the foundation for future coursework, and related questions may appear on quizzes, tests, or exams.</p>
+<h2>Equipment and Materials</h2>
+<ul>
+<li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
+<li>A text editor (such as nano, vim, neovim, or VS Code)</li>
+<li>Your Linux home directory ($HOME) as your working space</li>
+</ul>
+<h2>Scenario</h2>
+<p>You have just been assigned your fourth IT project this month, and once again you find yourself typing the same mkdir commands and copying the same starter notes, except last time you forgot the output folder and accidentally created two folders named Campus and Network because you forgot to quote a space.</p>
+<p>Instead of doing this manually one more time, your task is to write a single reusable Bash script (create-workspace.sh) that builds a clean, consistent project workspace from two command-line arguments: a project name and a destination folder.</p>
+<h2>Activity Rules and Scope</h2>
+<p>Before writing any code, keep these goals and boundaries in mind:</p>
+<ul>
+<li>Expected workspace layout: For each project, your script must create the following structure inside &lt;destination&gt;/&lt;project_name&gt;:</li>
+</ul>
+<div class="table-scroll"><table>
+<tr><th>Item</th><th>Purpose</th></tr>
+<tr><td>documents/</td><td>Project documentation</td></tr>
+<tr><td>scripts/</td><td>Automation scripts</td></tr>
+<tr><td>output/</td><td>Generated results</td></tr>
+<tr><td>README.txt</td><td>Project name, creation date and time, and folder descriptions</td></tr>
+</table></div>
+<ul>
+<li>Target usage example:</li>
+</ul>
+<div class="chip-row"><button class="cmd-chip" data-cmd="./create-workspace.sh &quot;Campus Network Upgrade&quot; &quot;$HOME/Class Projects&quot;"><code>./create-workspace.sh &quot;Campus Network Upgrade&quot; &quot;$HOME/Class Projects&quot;</code></button></div>
+<p>Resulting workspace path:</p>
+<pre class="code-block">$HOME/Class Projects/Campus Network Upgrade</pre>
+<ul>
+<li>Stay in your home folder: Perform all work inside $HOME. Do not use sudo, modify system directories, or write destructive deletion commands.</li>
+<li>Keep it focused: The goal is a complete, clean working script, not a massive production toolkit. Save advanced logging, config files, and functions for later activities.</li>
+<li>Allowed project names: Assume project names may contain letters, numbers, spaces, hyphens, and underscores. (Enforcing this automatically is an optional extension.)</li>
+<li>Required script elements: Your completed script must use variables, read two command-line arguments, quote paths properly, use a loop for the standard subfolders, use conditionals for missing arguments and existing paths, generate a personalized README.txt, and print a completion message only after successful creation.</li>
+</ul>
+<h2>Bash Quick Reference</h2>
+<p>Use these building blocks as hints while writing your script:</p>
+<div class="table-scroll"><table>
+<tr><th>Task</th><th>Example Pattern</th></tr>
+<tr><td>Count CLI arguments</td><td>$#</td></tr>
+<tr><td>Read 1st and 2nd arguments</td><td>$1 and $2</td></tr>
+<tr><td>Check a condition</td><td>if [ &quot;$#&quot; -ne 2 ]; then ... fi</td></tr>
+<tr><td>Check if a path already exists</td><td>if [ -e &quot;$project_path&quot; ]; then ... fi</td></tr>
+<tr><td>Create parent + child folders safely</td><td>mkdir -p &quot;$project_path/$sub&quot;</td></tr>
+<tr><td>Loop over a list of names</td><td>for sub in documents scripts output; do ... done</td></tr>
+<tr><td>Capture current date and time</td><td>$(date)</td></tr>
+<tr><td>Write multiple lines to a file</td><td>cat &lt;&lt;EOF &gt; &quot;$file&quot; ... EOF</td></tr>
+<tr><td>Exit early with an error status</td><td>exit 1</td></tr>
+</table></div>
+</section>
+<section class="tab-panel" id="panel-part1">
+<h2>Part 1 – Build the Script with Fixed Values</h2>
+<p>Starting with fixed (hard-coded) values lets you verify that your folder creation and loop logic work before adding command-line arguments.</p>
+<h3>Step 1</h3>
+<p>Create a new file in your working folder inside $HOME named create-workspace.sh and copy in this scaffold:</p>
+<pre class="code-block">#!/usr/bin/env bash
+# Check the number of arguments
+# Store the project name and destination
+# Construct the project path
+# Stop if the project path already exists
+# Create the project and standard subfolders
+# Generate README.txt
+# Display the result</pre>
+<h3>Step 2</h3>
+<p>Make the script executable:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="chmod +x create-workspace.sh"><code>chmod +x create-workspace.sh</code></button></div>
+<h3>Step 3</h3>
+<p>Using fixed values for now:</p>
+<ul>
+<li>Define two variables: one for a sample project name (e.g., TestProject) and one for a destination inside your home directory (e.g., $HOME/workspace-tests).</li>
+<li>Construct a project_path variable combining the destination and the project name.</li>
+<li>Create the project directory and use a for loop to create the three standard subfolders: documents, scripts, and output.</li>
+<li>Print a completion message showing the full workspace location.</li>
+</ul>
+<h3>Step 4</h3>
+<p>Run your script: ./create-workspace.sh</p>
+<p>Inspect the created directories using ls -la (or your file manager) to confirm that documents/, scripts/, and output/ all exist inside the project folder.</p>
+<p class="callout">Checkpoint: Confirm in the terminal that the project directory and all three standard subfolders were created in the expected location.</p>
+</section>
+<section class="tab-panel" id="panel-part2">
+<h2>Part 2 – Accept Command Line Arguments</h2>
+<p>Now upgrade your script so it can build any project anywhere in $HOME without editing the code.</p>
+<h3>Step 1</h3>
+<p>Under the # Check the number of arguments comment, add a conditional that checks whether exactly two arguments were provided.</p>
+<p>If the argument count is not 2:</p>
+<ul>
+<li>Display a clear usage example, such as:</li>
+<li>Exit immediately with a nonzero status (exit 1) before creating any folders.</li>
+<pre class="code-block">Usage: ./create-workspace.sh &quot;&lt;project_name&gt;&quot; &quot;&lt;destination_folder&gt;&quot;</pre>
+</ul>
+<h3>Step 2</h3>
+<p>Replace your fixed values from Part 1 so that:</p>
+<ul>
+<li>The first argument ($1) is stored as the project name.</li>
+<li>The second argument ($2) is stored as the destination folder.</li>
+</ul>
+<h3>Step 3</h3>
+<p>Double-check every variable reference in your script and wrap path variables in double quotes (&quot;$project_path&quot;, &quot;$project_path/$sub&quot;, etc.) so names containing spaces do not split into separate folders.</p>
+<h3>Step 4</h3>
+<p>Test creating two differently named projects—including one with spaces in both the project name and destination:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="./create-workspace.sh &quot;HelpdeskPortal&quot; &quot;$HOME/workspace-tests&quot;"><code>./create-workspace.sh &quot;HelpdeskPortal&quot; &quot;$HOME/workspace-tests&quot;</code></button></div>
+<div class="chip-row"><button class="cmd-chip" data-cmd="./create-workspace.sh &quot;Campus Network Upgrade&quot; &quot;$HOME/Class Projects&quot;"><code>./create-workspace.sh &quot;Campus Network Upgrade&quot; &quot;$HOME/Class Projects&quot;</code></button></div>
+<p class="callout">Checkpoint: Verify that the same script creates two differently named workspaces without any code changes, and that spaces in both arguments are preserved properly.</p>
+</section>
+<section class="tab-panel" id="panel-part3">
+<h2>Part 3 – Generate README.txt</h2>
+<p>Each workspace should include a README.txt file describing the project and its folders.</p>
+<h3>Step 1</h3>
+<p>Under # Generate README.txt, write code that creates README.txt inside the new project directory. Use a here-document (cat &lt;&lt;EOF &gt; &quot;$project_path/README.txt&quot;) and $(date) so the file automatically contains:</p>
+<ul>
+<li>The supplied project name</li>
+<li>The creation date and time</li>
+<li>A short description of each standard subfolder (documents/, scripts/, and output/)</li>
+</ul>
+<h3>Step 2</h3>
+<p>Run your script for a new test project and display the generated file with cat:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cat &quot;$HOME/workspace-tests/HelpdeskPortal/README.txt&quot;"><code>cat &quot;$HOME/workspace-tests/HelpdeskPortal/README.txt&quot;</code></button></div>
+<p>(If HelpdeskPortal already exists from Part 2, you may test with a new name for now—you will handle existing workspaces in Part 4.)</p>
+<p class="callout">Checkpoint: Confirm that README.txt exists inside the project folder and dynamically displays the supplied project name, current timestamp, and folder descriptions rather than hard-coded text.</p>
+</section>
+<section class="tab-panel" id="panel-part4">
+<h2>Part 4 – Handle an Existing Workspace</h2>
+<p>Re-running a setup script on an active project should never wipe out someone&#x27;s notes or overwrite their README.txt.</p>
+<h3>Step 1</h3>
+<p>Under # Stop if the project path already exists, add a conditional check before creating any folders or writing README.txt:</p>
+<p>Rule: If the project path already exists, display a clear message explaining that the workspace already exists and stop (exit 1) without changing anything.</p>
+<p>You do not need to repair incomplete workspaces or merge existing files.</p>
+<h3>Step 2</h3>
+<p>Make sure your final completion message only prints when the workspace was actually created (i.e., after all checks pass).</p>
+<h3>Step 3</h3>
+<p>Test this safeguard:</p>
+<ul>
+<li>Pick an existing workspace you created earlier and append a personal note to its README.txt (e.g., echo &quot;My personal note&quot; &gt;&gt; ...).</li>
+<li>Re-run ./create-workspace.sh using that same project name and destination.</li>
+<li>Inspect README.txt to confirm the script stopped and your personal note is still intact.</li>
+</ul>
+<p class="callout">Checkpoint: Confirm that re-running the script against an existing workspace prints a clear message, exits cleanly without erroring out on mkdir, and leaves your edited README.txt completely unchanged.</p>
+</section>
+<section class="tab-panel" id="panel-part5">
+<h2>Part 5 – Test, Verify, and Explain</h2>
+<h3>Step 1</h3>
+<p>Run all four tests below and record your Actual Result and Pass/Fail status in the table:</p>
+<div class="table-scroll"><table>
+<tr><th>#</th><th>Test Case</th><th>Expected Result</th><th>Actual Result</th><th>Pass / Fail</th></tr>
+<tr><td>1</td><td>Create HelpdeskPortal in a normal destination (e.g., $HOME/workspace-tests).</td><td>Project folder, all three subfolders, and README.txt are created.</td><td></td><td></td></tr>
+<tr><td>2</td><td>Create Campus Network Upgrade inside $HOME/Class Projects.</td><td>Spaces in both names are handled correctly; single project folder created with all items inside.</td><td></td><td></td></tr>
+<tr><td>3</td><td>Run ./create-workspace.sh &quot;OnlyOneArg&quot; without the destination argument.</td><td>Usage message displayed; script exits; no workspace created.</td><td></td><td></td></tr>
+<tr><td>4</td><td>Edit README.txt in an existing workspace, then rerun the script with the same arguments.</td><td>Script displays an existing-workspace message and stops; edited README.txt remains unchanged.</td><td></td><td></td></tr>
+</table></div>
+<h3>Step 2</h3>
+<p>Be prepared to demonstrate your script to your instructor and make one small live change on the spot, such as:</p>
+<ul>
+<li>Adding a resources subfolder through your existing loop.</li>
+<li>Adding the destination path to README.txt.</li>
+<li>Updating the completion message to include the project name.</li>
+</ul>
+<h2>Common Pitfalls and Tips</h2>
+<ul>
+<li>Permission denied when running ./create-workspace.sh? Run chmod +x create-workspace.sh first.</li>
+<li>Getting multiple broken folders like Campus, Network, and Upgrade? You forgot double quotes around a variable! Always quote path variables like &quot;$project_path&quot; and &quot;$project_path/$sub&quot;.</li>
+<li>Syntax error on [ or ]? Bash requires spaces around square brackets: [ &quot;$#&quot; -ne 2 ], not [&quot;$#&quot; -ne 2].</li>
+<li>mkdir: cannot create directory ... No such file or directory? Add the -p flag (mkdir -p) so Bash creates missing parent folders (like $HOME/Class Projects) automatically.</li>
+<li>Script overwrote your edited README.txt? Check the order of your code—the if [ -e &quot;$project_path&quot; ] check must run before mkdir and cat &lt;&lt;EOF, and must include exit 1.</li>
+</ul>
+</section>
+<section class="tab-panel" id="panel-submit">
+<h2>Wrap Up</h2>
+<p>Double-check that your final create-workspace.sh is saved, executable, and passes all four test cases in Part 5 without errors.</p>
+<p>You just turned a tedious, mistake-prone sequence of manual commands into a single reusable Bash tool that respects spaces, generates starter documentation automatically, and refuses to clobber existing work. Your next project setup takes two seconds instead of five minutes—leaving plenty of time to grab that second cup of coffee.</p>
+<h2>Rubrics</h2>
+<div class="table-scroll"><table>
+<tr><th>Criteria</th><th>Marks</th></tr>
+<tr><td>Arguments and variables implemented properly</td><td>1</td></tr>
+<tr><td>Standard subfolders created using a loop</td><td>1</td></tr>
+<tr><td>Spaces in project name and destination handled correctly</td><td>1</td></tr>
+<tr><td>Personalized README.txt generated and existing workspaces preserved</td><td>1</td></tr>
+<tr><td>Completed test evidence, live modification, and oral explanation</td><td>1</td></tr>
+<tr><td>Total</td><td>5</td></tr>
+</table></div>
+<h2>Submission Requirements</h2>
+<p>Save your script in the editor before downloading it from <code>~/act2/create-workspace.sh</code>.</p>
+<button class="btn btn-accent" id="download-script" disabled>Download create-workspace.sh</button>
+<p role="status" id="download-status"></p>
+<p>Submit your completed create-workspace.sh script and a Word document for 4-row Test Results Table (Expected Result, Actual Result, and Pass/Fail) to D2L before the due date.</p>
+<p>You must be able to explain every line of your submitted script and demonstrate your completed results in person to your instructor before the due date. While collaborating and helping each other learn is encouraged, never share your script or test evidence with other students. If you use AI assistance, use it only to clarify concepts or troubleshoot specific problems—test every suggestion and make sure you fully understand the resulting implementation.</p>
+<h2>References</h2>
+<ul>
+<li>GNU Bash Reference Manual: https://www.gnu.org/software/bash/manual/</li>
+<li>Bash Conditional Expressions: https://www.gnu.org/software/bash/manual/html_node/Bash-Conditional-Expressions.html</li>
+<li>ShellCheck (Bash script static analysis tool): https://www.shellcheck.net/</li>
+</ul>
+</section>

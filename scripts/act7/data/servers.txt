@@ -1,0 +1,4 @@
+web-01.lab.internal
+app-01.lab.internal
+db-01.lab.internal
+file-01.lab.internal

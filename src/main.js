@@ -1,9 +1,9 @@
-import "./style.css";
+const { lab: labId, folder, file } = document.body.dataset;
 
 import { FitAddon, init as initGhostty, Terminal } from "ghostty-web";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { checkSupport, createKernel, resetDataDisk } from "unkernel/web";
-import { LAB_DIR, provisionLabFiles, runLabChecks } from "./lab-act1.js";
+import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
 const DISTRO_URL = "/distros/debian-trixie.erofs";
 
@@ -271,7 +271,7 @@ async function startShell(kernel, { initial = false } = {}) {
       showBanner(`Terminal connection failed: ${error?.message ?? error}`);
     }
   });
-  if (initial) await pty.write("cd ~/act1 && ls -la\n");
+  if (initial) await pty.write(`cd ~/${folder} && ls -la\n`);
 }
 
 function applyTheme(theme, { remount = false } = {}) {
@@ -309,10 +309,29 @@ function hideBanner() {
   banner.classList.add("hidden");
 }
 
+const downloadScript = document.getElementById("download-script");
+downloadScript?.addEventListener("click", async () => {
+  const status = document.getElementById("download-status");
+  try {
+    const result = await vm.exec("cat", [`/home/student/${folder}/${file}`], { user: "student" });
+    if (result.exitCode !== 0) throw new Error(result.stderr.trim() || "Save your script and try again.");
+    const url = URL.createObjectURL(new Blob([result.stdout], { type: "text/plain" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = "Download started.";
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+
 function setControlsEnabled(enabled) {
-  btnCheck.disabled = !enabled;
-  btnCheckPanel.disabled = !enabled;
-  btnResetLab.disabled = !enabled;
+  if (downloadScript) downloadScript.disabled = !enabled;
+  if (btnCheck) btnCheck.disabled = !enabled;
+  if (btnCheckPanel) btnCheckPanel.disabled = !enabled;
+  if (btnResetLab) btnResetLab.disabled = !enabled;
   btnResetDisk.disabled = !enabled;
   btnRestart.disabled = !enabled;
 }
@@ -438,6 +457,14 @@ async function boot() {
     });
 
     setStatus("booting", "Waiting for Linux shell…");
+    if (labId !== "act1") {
+      const setup = await vm.exec("mkdir", ["-p", "/home/student/" + folder], { user: "student" });
+      if (setup.exitCode !== 0) throw new Error(setup.stderr || "Could not open the lab folder");
+    }
+    if (labId === "act7") {
+      const daemon = await vm.exec("/usr/sbin/cron", [], { user: "root" });
+      if (daemon.exitCode !== 0) throw new Error(daemon.stderr || "Could not start cron");
+    }
     await startShell(vm, { initial: true });
 
     const elapsed = Math.round(performance.now() - t0);
@@ -644,10 +671,10 @@ document.querySelectorAll(".cmd-chip").forEach((btn) => {
   });
 });
 
-btnCheck.addEventListener("click", handleRunChecks);
-btnCheckPanel.addEventListener("click", handleRunChecks);
+btnCheck?.addEventListener("click", handleRunChecks);
+btnCheckPanel?.addEventListener("click", handleRunChecks);
 
-btnResetLab.addEventListener("click", async () => {
+btnResetLab?.addEventListener("click", async () => {
   if (!vm) return;
   const ok = await askConfirm({
     title: "Reset Lab Files?",

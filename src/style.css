@@ -644,3 +644,32 @@ body.resizing {
     display: none;
   }
 }
+
+.catalog {
+  width: min(860px, 100%);
+  margin: auto;
+  padding: clamp(28px, 7vw, 72px) 24px;
+}
+.catalog header p, .catalog small {
+  font: 600 .8rem ui-monospace, monospace;
+  color: var(--accent);
+}
+.catalog h1 { font-size: clamp(2rem, 6vw, 3.7rem); letter-spacing: -.045em; margin: .25em 0 .7em; }
+.catalog nav { border-top: 1px solid var(--border); }
+.catalog nav a {
+  position: relative;
+  display: block;
+  padding: 24px 56px 24px 12px;
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--border);
+}
+.catalog nav a:hover, .catalog nav a:focus-visible { background: var(--panel); }
+.catalog h2 { margin: .4em 0; font-size: clamp(1.15rem, 3vw, 1.6rem); }
+.catalog nav p { margin: 0; color: var(--muted); line-height: 1.5; }
+.catalog nav span { position: absolute; right: 14px; top: 40%; color: var(--accent); font-size: 1.6rem; }
+.catalog-link { white-space: nowrap; font-size: .85rem; }
+.table-scroll { overflow-x: auto; }
+.table-scroll table { border-collapse: collapse; }
+.table-scroll th, .table-scroll td { border: 1px solid var(--border); padding: .45em; text-align: left; }
+.tab-list { flex-wrap: wrap; }

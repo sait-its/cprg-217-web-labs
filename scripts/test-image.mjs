@@ -21,6 +21,11 @@ try {
       "nano --version | head -n 1",
       "vim --version | head -n 1",
       "tree --version",
+      "lscpu | grep 'Architecture'",
+      "grep -c '^processor' /proc/cpuinfo",
+      "free -h | grep '^Swap:'",
+      "df -h | grep '/$'",
+      "cut -d: -f1 /etc/passwd | grep -x student",
       "cd /home/student/act1 && tree . && python file_detective.py evidence hash",
     ].join(" && "),
   ]);

@@ -1,0 +1,175 @@
+<section class="tab-panel active" id="panel-overview">
+<h2>Introduction</h2>
+<p>In real IT operations, you rarely get to rewrite legacy automation from scratch. Most of the time you inherit a fragile script that works on the happy path and fails dangerously everywhere else.</p>
+<p>In this activity, you will rescue and harden a short Python reporting script (report_runner.py) containing five planted reliability and security bugs: a hardcoded secret printed to logs, swallowed JSON exceptions, missing input validation, silent file overwrites, and dishonest exit codes. An automated checker script (test_rescue.py) will verify your fixes in real time, one passing check per bug fixed, so you can track your progress from 0/5 to 5/5.</p>
+<p>By the end of this activity, you should be able to:</p>
+<ul>
+<li>Load sensitive tokens from environment variables (os.getenv) and redact secrets from logs.</li>
+<li>Catch specific exceptions (FileNotFoundError, json.JSONDecodeError, OSError) instead of using bare except: pass.</li>
+<li>Enforce a fail-fast validation gate before touching any output directory.</li>
+<li>Protect existing files from accidental overwrite.</li>
+<li>Use Python&#x27;s built-in logging module and return accurate exit codes (0, 1, 2).</li>
+<li>Verify script behavior iteratively against an automated test suite.</li>
+</ul>
+<p>Be prepared to apply the concepts and skills covered in this activity on quizzes, assignments, and other course assessments. The tasks you complete here provide the foundation for future coursework, and related questions may appear on quizzes, tests, or exams.</p>
+<h2>Equipment and Materials</h2>
+<ul>
+<li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
+<li>A code editor (such as VS Code) and a terminal emulator.</li>
+<li>The original activity files are installed in ~/act8.</li>
+</ul>
+<h2>Scenario</h2>
+<p>A former intern left behind a Python script (report_runner.py) that reads config.json, counts lines in .txt files, and exports a CSV report. Yesterday it silently overwrote last week&#x27;s report, returned exit code 0 even when fed a broken JSON file, and logged a hardcoded API token straight into logs/runner.log for everyone to see.</p>
+<p>Your lead has already written a 5-check verification suite (test_rescue.py). Your job is to fix all five bugs in report_runner.py without breaking the reporting feature and turn every single check green before the end of class.</p>
+<h2>Activity Rules and Exit Code Contract</h2>
+<ul>
+<li>Do not edit test_rescue.py: Your fixes belong strictly inside report_runner.py.</li>
+<li>Check everything before changing anything: If validation fails, report_runner.py must not create or modify any file in output_dir (writing diagnostic entries to logs/runner.log is expected).</li>
+<li>Follow the exit code contract:</li>
+</ul>
+<div class="table-scroll"><table>
+<tr><th>Exit Code</th><th>Meaning</th></tr>
+<tr><td>0</td><td>Report completed successfully.</td></tr>
+<tr><td>1</td><td>Runtime/processing failure after validation passed (e.g., OSError while reading/writing).</td></tr>
+<tr><td>2</td><td>Missing CLI argument, missing token, missing/corrupt config, validation error, or existing report file.</td></tr>
+</table></div>
+</section>
+<section class="tab-panel" id="panel-part1">
+<h2>Part 1 – Run the Automated Checker and Triage the Bugs</h2>
+<p>The starter archive is already extracted in ~/act8. Confirm that it contains the following files and folders:</p>
+<pre class="code-block">├── config.json
+├── report_runner.py
+├── sandbox
+│   ├── input
+│   └── output
+└── test_rescue.py      # Do not edit</pre>
+<h3>Step 1</h3>
+<p>Enter your working folder, run the automated checker:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="python test_rescue.py"><code>python test_rescue.py</code></button></div>
+<p>(Use python3 instead of python if required by your environment.)</p>
+<p>Observe that all 5 checks currently fail (0/5).</p>
+<pre class="code-block">=== Broken Automation Rescue Checker ===
+[FAIL] Test 1 – Secret Hygiene &amp; Redaction: Hardcoded secret still exists in report_runner.py.
+[FAIL] Test 2 – Missing &amp; Corrupt JSON Handling: Missing config should exit 2, log ERROR, no traceback (got 0).
+[FAIL] Test 3 – Config &amp; Preflight Validation Gate: Case &#x27;non-int max_files&#x27; expected exit 2, got 0.
+[FAIL] Test 4 – Non-Overwrite Safety: Expected exit 2 when report exists (got 0).
+[FAIL] Test 5 – Honest Exit Codes &amp; Happy Path: Missing CLI argument should exit 2 (got 0).
+Score: 0 / 5</pre>
+<h3>Step 2</h3>
+<p>Open report_runner.py in your editor and read through its ~70 lines. Locate the five marked bugs:</p>
+<ul>
+<li>Bug 1: Hardcoded API_TOKEN logged directly to stdout and logs/runner.log.</li>
+<li>Bug 2: Bare except: pass inside load_config() silently swallowing missing or corrupt JSON files.</li>
+<li>Bug 3: No validation of input_dir, output_dir, report_name, or max_files (range and file-count limit).</li>
+<li>Bug 4: generate_report() blindly overwrites an existing report file.</li>
+<li>Bug 5: Missing CLI arguments and swallowed processing errors still log &quot;Report created successfully.&quot; and exit 0.</li>
+</ul>
+<p class="callout">Checkpoint: Confirm test_rescue.py runs cleanly and reports 0/5 before you make any edits.</p>
+</section>
+<section class="tab-panel" id="panel-part2">
+<h2>Part 2 – Fix Bugs 1 &amp; 2: Secret Hygiene and JSON Exceptions</h2>
+<h3>Step 1 – Fix Bug 1 (Environment Secret &amp; Log Redaction)</h3>
+<ul>
+<li>Delete the hardcoded API_TOKEN = &quot;SUPER-SECRET-PROD-TOKEN-999&quot; line completely.</li>
+<li>Inside main(), read the token from the environment using:</li>
+</ul>
+<p>api_token = os.getenv(&quot;REPORT_API_TOKEN&quot;, &quot;&quot;).strip()</p>
+<ul>
+<li>If api_token is empty, log a clear error with logging.error(...) and return 2.</li>
+<li>If api_token is present, log only a redacted confirmation (for example, logging.info(&quot;API token loaded from environment (value redacted).&quot;)) 
+Never print or log api_token itself.</li>
+</ul>
+<h3>Step 2 – Fix Bug 2 (Specific JSON &amp; File Exception Handling)</h3>
+<p>Refactor load_config(config_path) so it does not use a bare except: pass:</p>
+<ul>
+<li>Catch FileNotFoundError, json.JSONDecodeError, and OSError explicitly.</li>
+<li>Log a helpful message with logging.error(...) explaining whether the config file was missing or contained invalid JSON.</li>
+<li>Signal failure back to main() (for example, returning None or raising/catching in main()) so the script exits immediately with code 2 and no unhandled Python traceback.</li>
+</ul>
+<h3>Step 3 – Verify Progress</h3>
+<p>Run the automated checker:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="python test_rescue.py"><code>python test_rescue.py</code></button></div>
+<p class="callout">Checkpoint: Confirm Test 1 and Test 2 now show [PASS] (2 / 5).</p>
+</section>
+<section class="tab-panel" id="panel-part3">
+<h2>Part 3 – Fix Bugs 3 &amp; 4: Validation Gate and Non-Overwrite Safety</h2>
+<h3>Step 1 – Fix Bug 3 (Preflight Validation Gate)</h3>
+<p>Write a validate_config(config) function (or validation block) that runs before calling generate_report() and verifies every rule below:</p>
+<div class="table-scroll"><table>
+<tr><th>Field</th><th>Required Validation</th></tr>
+<tr><td>input_dir</td><td>Present, non-empty string; resolved path (BASE_DIR / input_dir) exists and is a directory (is_dir()).</td></tr>
+<tr><td>output_dir</td><td>Present, non-empty string; resolved path (BASE_DIR / output_dir) exists and is a directory (is_dir()).</td></tr>
+<tr><td>report_name</td><td>Present, non-empty string; ends with .csv; simple filename with no path separators (Path(name).name == name and &quot;/&quot; not in name and &quot;\\&quot; not in name).</td></tr>
+<tr><td>max_files</td><td>Present; whole integer from 1 to 100 (isinstance(val, int) and not isinstance(val, bool) and 1 &lt;= val &lt;= 100).</td></tr>
+<tr><td>File count</td><td>Count of .txt files directly inside input_dir does not exceed max_files.</td></tr>
+</table></div>
+<p>If any check fails, log clear logging.error(...) message(s) and return 2 without creating or modifying anything in output_dir.</p>
+<h3>Step 2 – Fix Bug 4 (Refuse Overwriting Existing Reports)</h3>
+<p>Before calling generate_report(input_dir, report_path):</p>
+<ul>
+<li>Check whether report_path.exists().</li>
+<li>If it already exists, log logging.error(&quot;Report already exists; refusing to overwrite: %s&quot;, report_path) and return 2 without modifying the existing file.</li>
+</ul>
+<h3>Step 3 – Verify Progress</h3>
+<p>Run the automated checker:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="python test_rescue.py"><code>python test_rescue.py</code></button></div>
+<p class="callout">Checkpoint: Confirm Tests 1–4 now show [PASS] (4 / 5).</p>
+</section>
+<section class="tab-panel" id="panel-part4">
+<h2>Part 4 – Fix Bug 5: Honest Exit Codes and Final Verification</h2>
+<h3>Step 1 – Fix Bug 5 (Honest Exit Codes &amp; Real Error Handling)</h3>
+<ul>
+<li>When len(sys.argv) != 2, log an error / usage message and return 2 (not 0).</li>
+<li>Replace except Exception: pass around generate_report(input_dir, report_path) with except OSError as exc::</li>
+</ul>
+<p>Log logging.error(&quot;Processing failed: %s&quot;, exc) and return 1.</p>
+<ul>
+<li>Log logging.info(&quot;Report created successfully: %s&quot;, report_path) and return 0 only if generate_report() completes without error.</li>
+</ul>
+<h3>Step 2 – Run the Full Automated Suite</h3>
+<p>Run:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="python test_rescue.py"><code>python test_rescue.py</code></button></div>
+<p>Confirm all five tests pass (5 / 5).</p>
+<h3>Step 3 – Test One Manual Run</h3>
+<p>Set the environment variable and run report_runner.py directly against config.json:</p>
+<pre class="code-block">REPORT_API_TOKEN=&quot;DEMO-TOKEN-123&quot; python report_runner.py config.json
+echo $?</pre>
+<p>Inspect sandbox/output/line-report.csv and logs/runner.log to confirm the report looks right and &quot;DEMO-TOKEN-123&quot; does not appear anywhere in logs/runner.log.</p>
+<p class="callout">Checkpoint: python test_rescue.py outputs Score: 5 / 5 and your manual run creates a valid CSV with clean, redacted logs.</p>
+</section>
+<section class="tab-panel" id="panel-part5">
+<h2>Part 5 – Demonstrate and Explain</h2>
+<p>Demonstrate python test_rescue.py passing 5 / 5 live to your instructor, and be prepared to answer these three questions:</p>
+<ul>
+<li>Why is loading REPORT_API_TOKEN from an environment variable safer than hardcoding it in report_runner.py or storing it in config.json?</li>
+<li>Why is a bare except: pass dangerous in automation scripts?</li>
+<li>What is the difference between exit code 2 and exit code 1 in this script?</li>
+</ul>
+<div class="table-scroll"><table>
+<tr><th>Test</th><th>Criteria Verified by test_rescue.py + Live Explanation</th><th>Marks</th></tr>
+<tr><td>Test 1</td><td>Hardcoded secret removed; REPORT_API_TOKEN loaded from env; secret redacted from stdout &amp; logs</td><td>1</td></tr>
+<tr><td>Test 2</td><td>Missing and malformed JSON configs caught cleanly (no tracebacks), logged as ERROR, exit 2</td><td>1</td></tr>
+<tr><td>Test 3</td><td>Validation gate rejects bad max_files, missing folders, path traversal filenames, and excess file counts (exit 2, no output)</td><td>1</td></tr>
+<tr><td>Test 4</td><td>Existing report files are never overwritten (exit 2, original contents preserved)</td><td>1</td></tr>
+<tr><td>Test 5</td><td>Honest exit codes (2 on bad usage, 0 on valid run with accurate CSV &amp; INFO log) and clear oral explanation</td><td>1</td></tr>
+<tr><td>Total</td><td></td><td>5</td></tr>
+</table></div>
+<p>You just took a silent-failing, secret-leaking legacy script and turned it into a hardened, self-verified automation tool, and you knocked out the Python rust right in time for your upcoming final project.</p>
+<h2>Optional Extension – Trigger Exit Code 1</h2>
+<p>If you finish early, verify your exit code 1 handling manually: temporarily make one .txt file inside sandbox/input/ unreadable (or point report_path to a read-only file/folder after validation) and observe report_runner.py catching OSError, logging the processing failure, and returning exit code 1.</p>
+</section>
+<section class="tab-panel" id="panel-submit">
+<h2>Submission Requirements</h2>
+<p>Save your work in the editor before downloading your script.</p>
+<button class="btn btn-accent" id="download-script" disabled>Download report_runner.py</button>
+<p role="status" id="download-status"></p>
+<p>Submit your completed report_runner.py script to D2L before the due date.</p>
+<p>While collaborating and helping each other learn is encouraged, never share your code with other students. If you use AI assistance, use it only to clarify concepts or troubleshoot specific problems. Test every suggestion and make sure you fully understand the resulting implementation.</p>
+<h2>References</h2>
+<ul>
+<li>Python logging HOWTO: https://docs.python.org/3/howto/logging.html</li>
+<li>Python json documentation: https://docs.python.org/3/library/json.html</li>
+<li>Python os.getenv documentation: https://docs.python.org/3/library/os.html#os.getenv</li>
+<li>Python Errors and Exceptions: https://docs.python.org/3/tutorial/errors.html</li>
+</ul>
+</section>

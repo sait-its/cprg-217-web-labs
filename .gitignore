@@ -28,3 +28,4 @@ pnpm-debug.log*
 .vscode/*
 !.vscode/extensions.json
 .idea/
+!/scripts/act8_files.zip

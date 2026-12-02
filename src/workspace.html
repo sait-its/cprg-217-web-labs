@@ -1,0 +1,114 @@
+<header class="topbar">
+      <div class="brand">
+        <a class="catalog-link" href="./">All labs</a>
+        <span class="brand-dot" id="status-dot"></span>
+        <h1></h1>
+      </div>
+      <div class="controls">
+        <span class="status-text" id="status-text">Initializing…</span>
+        <button id="btn-check" class="btn btn-accent" disabled>Run Checks</button>
+        <button id="btn-reset-lab" class="btn" disabled>Reset Lab Files</button>
+        <button id="btn-reset-disk" class="btn btn-danger" disabled>Factory Reset VM</button>
+        <button id="btn-restart" class="btn" disabled>Restart VM</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="guide-pane">
+        <nav class="tabs" role="tablist">
+          <div class="tab-list"></div>
+          <div class="guide-font-controls">
+            <button class="icon-btn" id="btn-guide-font-dec" title="Decrease lab doc font size" aria-label="Decrease lab doc font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 18l4.2-10h1.6L15 18"/>
+                <path d="M6.8 14.5h6.4"/>
+                <path d="M15.5 7.5l2.5 2.5 2.5-2.5"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-guide-font-inc" title="Increase lab doc font size" aria-label="Increase lab doc font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19l5-12h2l5 12"/>
+                <path d="M6.2 14.8h7.6"/>
+                <path d="M16 9l2.5-2.5L21 9"/>
+              </svg>
+            </button>
+          </div>
+        </nav>
+
+        <div class="guide-content">
+        </div>
+      </aside>
+
+      <div id="pane-resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize panels" tabindex="0"></div>
+
+      <section class="terminal-pane">
+        <div class="terminal-toolbar">
+          <span class="terminal-title">Debian 13 (trixie)</span>
+          <div class="terminal-quick">
+            <span class="toolbar-sep" aria-hidden="true"></span>
+            <button class="icon-btn" id="btn-theme" title="Switch to light mode" aria-label="Switch color theme">
+              <svg id="icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+              </svg>
+              <svg id="icon-moon" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-fingerprint" title="Show browser fingerprint" aria-label="Show browser fingerprint">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+                <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+                <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+                <path d="M2 12a10 10 0 0 1 18-6"/>
+                <path d="M2 16h.01"/>
+                <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+                <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+                <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+                <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-font-dec" title="Decrease terminal font size" aria-label="Decrease terminal font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 18l4.2-10h1.6L15 18"/>
+                <path d="M6.8 14.5h6.4"/>
+                <path d="M15.5 7.5l2.5 2.5 2.5-2.5"/>
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-font-inc" title="Increase terminal font size" aria-label="Increase terminal font size">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19l5-12h2l5 12"/>
+                <path d="M6.2 14.8h7.6"/>
+                <path d="M16 9l2.5-2.5L21 9"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="banner" class="banner hidden"></div>
+        <div id="terminal"></div>
+      </section>
+    </main>
+
+    <dialog id="confirm-dialog" class="confirm-dialog">
+      <form method="dialog" class="confirm-card">
+        <h2 id="confirm-title">Confirm Action</h2>
+        <p id="confirm-body"></p>
+        <div class="confirm-actions">
+          <button type="button" id="confirm-cancel" class="btn">Cancel</button>
+          <button type="button" id="confirm-ok" class="btn btn-danger-solid">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="fingerprint-dialog" class="confirm-dialog fp-dialog">
+      <div class="confirm-card">
+        <h2>Browser Fingerprint</h2>
+        <div class="fp-hash-row">
+          <code id="fp-hash">Computing…</code>
+          <button type="button" id="fp-copy" class="btn">Copy</button>
+        </div>
+        <div class="confirm-actions">
+          <button type="button" id="fp-close" class="btn">Close</button>
+        </div>
+      </div>
+    </dialog>

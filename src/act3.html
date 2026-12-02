@@ -1,0 +1,136 @@
+<section class="tab-panel active" id="panel-overview">
+<h2>Introduction</h2>
+<p>In this activity, you will use Linux shell commands and pipelines to gather and filter key system information directly from the terminal. Rather than scrolling through walls of unfiltered output, you will chain standard Linux utilities together using the pipe operator (|) alongside tools such as grep, cut, awk, sort, head, and wc to extract exact system details on CPU specifications, memory usage, disk utilization, and local user and group accounts.</p>
+<p>This hands-on exercise reinforces your familiarity with the Linux VM environment you set up earlier and builds the command-line foundation you will rely on for upcoming shell scripting tasks.</p>
+<p>By the end of this activity, you should be able to:</p>
+<ul>
+<li>Execute core Linux commands to retrieve CPU, memory, disk, user, and group information.</li>
+<li>Pipe commands together (|) to filter, sort, count, and format terminal output.</li>
+<li>Read system information from virtual and configuration files such as /proc/cpuinfo, /etc/passwd, and /etc/group.</li>
+<li>Navigate and inspect a Linux VM confidently from the command line.</li>
+</ul>
+<p>Be prepared to apply the concepts and skills covered in this lab on quizzes, assignments, and other course assessments. The tasks you complete in this lab provide the foundation for future coursework, and related questions may appear on quizzes, tests, or exams.</p>
+<h2>Equipment and Materials</h2>
+<ul>
+<li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
+<li>A text editor (such as nano, vim, or neovim)</li>
+</ul>
+<h2>Scenario</h2>
+<p>The infrastructure team just handed you access to a headless Linux virtual machine and asked for a quick baseline audit before deploying a new internal service: What CPU is it running? How many cores and how much RAM does it have? How full is the root disk? Who has local accounts on the box?</p>
+<p>There is no GUI dashboard installed. Just you, a blinking shell prompt, and a handful of standard Linux utilities. Your task is to pull every answer cleanly from the terminal using shell commands and pipelines.</p>
+</section>
+<section class="tab-panel" id="panel-part1">
+<h2>Part 1 – CPU Information</h2>
+<h3>Step 1</h3>
+<p>Wait for the browser terminal to show the student prompt. Display full CPU specifications by running lscpu. Observe the multi-line output, including details such as Architecture, Model name, and CPU(s).</p>
+<h3>Step 2</h3>
+<p>The full lscpu output contains more detail than you need right now. Use a pipeline (|) with grep to display only the CPU model line:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="lscpu | grep &quot;Model name&quot;"><code>lscpu | grep &quot;Model name&quot;</code></button></div>
+<p>The browser VM may report a dash for the model name. If it does, record “model unavailable” and the architecture shown by lscpu. Example from a different VM:</p>
+<pre class="code-block">Model name:            Intel(R) Core(TM) Ultra7-265U CPU @ 2.10GHz</pre>
+<h3>Step 3</h3>
+<p>Count how many CPU cores (logical processors) are available by querying the virtual file /proc/cpuinfo. Each logical processor starts with a processor line—use grep -c to count matching lines:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="grep -c &quot;^processor&quot; /proc/cpuinfo"><code>grep -c &quot;^processor&quot; /proc/cpuinfo</code></button></div>
+<p>If successful, this prints a single number (for example, 4 on a 4-core VM).</p>
+<p class="callout">Checkpoint: Record your VM&#x27;s CPU model name and total core count.</p>
+</section>
+<section class="tab-panel" id="panel-part2">
+<h2>Part 2 – Memory Usage</h2>
+<p>Next, check the system&#x27;s RAM and swap utilization.</p>
+<h3>Step 1</h3>
+<p>Run free with the -h (human-readable) flag to display memory figures in KB, MB, or GB:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="free -h"><code>free -h</code></button></div>
+<p>Example output:</p>
+<pre class="code-block">               total        used        free      shared  buff/cache   available
+Mem:            46Gi       2.3Gi        13Gi       131Mi        31Gi        43Gi
+Swap:             0B          0B          0B</pre>
+<h3>Step 2</h3>
+<p>Filter the output with grep to isolate only the Mem: row:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="free -h | grep &quot;Mem:&quot;"><code>free -h | grep &quot;Mem:&quot;</code></button></div>
+<p>Example output:</p>
+<pre class="code-block">Mem:            46Gi       2.3Gi        13Gi       131Mi        31Gi        43Gi</pre>
+<h3>Step 3 (Optional)</h3>
+<p>For extra pipeline practice, extract specific columns from free -m (megabytes) and format them into a clean summary sentence using awk:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="free -m | awk &#x27;/Mem:/{print &quot;Total Memory:&quot;, $2 &quot; MB, Used:&quot;, $3 &quot; MB, Free:&quot;, $4 &quot; MB&quot;}&#x27;"><code>free -m | awk &#x27;/Mem:/{print &quot;Total Memory:&quot;, $2 &quot; MB, Used:&quot;, $3 &quot; MB, Free:&quot;, $4 &quot; MB&quot;}&#x27;</code></button></div>
+<p>Example output:</p>
+<pre class="code-block">Total Memory: 47137 MB, Used: 2329 MB, Free: 13474 MB</pre>
+<p>(If you are new to awk, feel free to treat this step as a preview of what pipelines can do and continue on.)</p>
+<p class="callout">Checkpoint: Confirm you can read your VM&#x27;s total, used, and available RAM from the free output.</p>
+</section>
+<section class="tab-panel" id="panel-part3">
+<h2>Part 3 – Disk Usage</h2>
+<p>The browser VM mounts its root filesystem as an overlay. Use the row mounted at <code>/</code> for the root checkpoint and the <code>/dev/</code> rows for the device comparison.</p>
+<p>Now inspect the mounted filesystems and available storage on your VM.</p>
+<h3>Step 1</h3>
+<p>Display disk usage for all mounted filesystems in human-readable units: df -h</p>
+<p>Example output:</p>
+<pre class="code-block">Filesystem      Size  Used Avail Use% Mounted on
+tmpfs           783M  1.2M  781M   1% /run
+/dev/sda1        28G  4.2G   24G  15% /
+tmpfs           2.0G     0  2.0G   0% /dev/shm
+tmpfs           2.0G     0  2.0G   0% /tmp
+/dev/sda13      989M  150M  773M  17% /boot
+/dev/sda15      105M  6.3M   99M   7% /boot/efi
+none            1.0M     0  1.0M   0% /run/credentials/getty@tty1.service
+......
+tmpfs           391M  8.0K  391M   1% /run/user/1000
+none            1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyS0.service</pre>
+<h3>Step 2</h3>
+<p>Filter the df -h output to show only the root (/) filesystem by matching lines ending with /:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="df -h | grep &quot;/$&quot;"><code>df -h | grep &quot;/$&quot;</code></button></div>
+<p>Example output:</p>
+<pre class="code-block">/dev/sda1        28G  4.2G   24G  15% /</pre>
+<h3>Step 3</h3>
+<p>To find which physical/device filesystem has the highest percentage used, chain grep, sort, and head together:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="df -h | grep &#x27;^/dev/&#x27; | sort -k5 -nr | head -n 1"><code>df -h | grep &#x27;^/dev/&#x27; | sort -k5 -nr | head -n 1</code></button></div>
+<p>Example output:</p>
+<pre class="code-block">/dev/sda13      989M  218M  704M  24% /boot</pre>
+<p>How this pipeline works:</p>
+<ul>
+<li>grep &#x27;^/dev/&#x27; keeps only real device paths (filtering out virtual filesystems like tmpfs).</li>
+<li>sort -k5 -nr sorts by column 5 (Use%) numerically (-n) in descending order (-r).</li>
+<li>head -n 1 displays only the top line (highest usage).</li>
+</ul>
+<p class="callout">Checkpoint: Identify your root partition&#x27;s filesystem name, total size, available space, and percentage used.</p>
+</section>
+<section class="tab-panel" id="panel-part4">
+<h2>Part 4 – User and Group Information</h2>
+<p>Finally, inspect local user accounts and groups by reading Linux&#x27;s standard account files (/etc/passwd and /etc/group).</p>
+<h3>Step 1</h3>
+<p>Display the contents of /etc/passwd: cat /etc/passwd</p>
+<p>Notice that each line represents one user account with seven colon-separated (:) fields: username:password:UID:GID:comment:home:shell. For example:</p>
+<pre class="code-block">root:x:0:0:root:/root:/bin/bash
+student:x:1000:1000:Student User:/home/student:/bin/bash</pre>
+<h3>Step 2</h3>
+<p>Extract only the usernames (field 1) using cut with : as the delimiter (-d:):</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cut -d: -f1 /etc/passwd"><code>cut -d: -f1 /etc/passwd</code></button></div>
+<p>Then pipe the result into sort and head to view the first 5 usernames alphabetically:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cut -d: -f1 /etc/passwd | sort | head -n 5"><code>cut -d: -f1 /etc/passwd | sort | head -n 5</code></button></div>
+<h3>Step 3</h3>
+<p>Count the total number of user account entries (including system accounts) using wc -l:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cat /etc/passwd | wc -l"><code>cat /etc/passwd | wc -l</code></button></div>
+<h3>Step 4</h3>
+<p>List all local group names from /etc/group using cut:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cut -d: -f1 /etc/group"><code>cut -d: -f1 /etc/group</code></button></div>
+<p>Try piping this command into wc -l as well to count how many groups exist on your VM.</p>
+<p class="callout">Checkpoint: Confirm you can list usernames and group names cleanly and report the total number of accounts on your VM.</p>
+</section>
+<section class="tab-panel" id="panel-submit">
+<h2>Submission Requirements</h2>
+<p>Demonstrate the following to your instructor:</p>
+<ul>
+<li>VM&#x27;s CPU model name and total core count.</li>
+<li>VM memory’s swap row.</li>
+<li>Show which physical/device filesystem has the lowest percentage used.</li>
+<li>Show current user’s row in /etc/passwd.</li>
+<li>Pipe user’s row in in /etc/passwd into cut and output 3rd column that represents user id.</li>
+</ul>
+<p>While collaborating and helping each other learn is encouraged, never share your code with other students. If you use AI assistance, use it only to clarify concepts or troubleshoot specific problems. Test every suggestion and make sure you fully understand the resulting implementation.</p>
+<h2>References</h2>
+<ul>
+<li>Linux lscpu manual: https://man7.org/linux/man-pages/man1/lscpu.1.html</li>
+<li>Linux free manual: https://man7.org/linux/man-pages/man1/free.1.html</li>
+<li>GNU Coreutils (df, cut, sort, head, wc): https://www.gnu.org/software/coreutils/manual/</li>
+<li>GNU grep manual: https://www.gnu.org/software/grep/manual/</li>
+</ul>
+</section>

@@ -44,7 +44,7 @@ RUN mkdir -p /tmp/debs/partial && \
       -o Dir::State::status=/rootfs/var/lib/dpkg/status \
       -o Dir::Cache=/tmp/debs \
       -o Dir::Cache::archives=/tmp/debs \
-      install -y --download-only --no-install-recommends nano vim tree && \
+      install -y --download-only --no-install-recommends nano vim tree procps cron && \
     for deb in /tmp/debs/*.deb; do dpkg-deb -x "$deb" /rootfs; done && \
     ln -s vim.basic /rootfs/usr/bin/vim && \
     rm -rf /tmp/debs /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/usr/share/doc/* /rootfs/usr/share/man/* /rootfs/usr/share/info/*
@@ -72,10 +72,20 @@ RUN printf 'student:x:1000:1000:Student:/home/student:/bin/bash\n' >> /rootfs/et
 
 # 4. Mark distro identity for unkernel's initramfs overlay
 RUN printf 'debiantrixie\n' > /rootfs/usr/lib/kw-distro && \
-    printf 'trixie-lab-7\n' > /rootfs/usr/lib/kw-image
+    printf 'trixie-lab-9\n' > /rootfs/usr/lib/kw-image
 
 # 5. Bake official CPRG217 Activity 1 lab files into /home/student/act1
 COPY scripts/act1 /rootfs/home/student/act1
+COPY scripts/act7 /rootfs/home/student/activity7
+COPY scripts/act8_files.zip /tmp/act8_files.zip
+RUN python3 -m zipfile -e /tmp/act8_files.zip /rootfs/home/student/act8 && \
+    mkdir -p /rootfs/home/student/activity7/reports /rootfs/home/student/activity7/logs && \
+    chmod 755 /rootfs/home/student/activity7/daily-report.sh
+
+# The chrootless build extracts packages without running cron's maintainer scripts.
+RUN echo 'crontab:x:300:' >> /rootfs/etc/group && \
+    install -d -m 1730 -o 0 -g 300 /rootfs/var/spool/cron/crontabs && \
+    chown 0:300 /rootfs/usr/bin/crontab && chmod 2755 /rootfs/usr/bin/crontab
 COPY scripts/bashrc /rootfs/home/student/.bashrc
 RUN printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' > /rootfs/home/student/.bash_profile && \
     chown -R 1000:1000 /rootfs/home/student
