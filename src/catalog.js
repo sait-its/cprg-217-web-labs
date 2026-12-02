@@ -28,7 +28,7 @@ if (selected) {
     button.className = panel.classList.contains("active") ? "tab active" : "tab";
     button.dataset.tab = id;
     button.textContent = id === "overview" ? "Overview" : id === "submit" ?
-      (selected.id === "act1" ? "Check & Submit" : "Submission") : "Part " + id.slice(4);
+      (["act1", "act8"].includes(selected.id) ? "Check & Submit" : "Submission") : "Part " + id.slice(4);
     tabs.append(button);
   }
   const toolbar = document.querySelector(".terminal-quick");
@@ -45,7 +45,7 @@ if (selected) {
     button.textContent = label;
     toolbar.insertBefore(button, toolbar.querySelector(".toolbar-sep"));
   }
-  if (selected.id !== "act1") {
+  if (!["act1", "act8"].includes(selected.id)) {
     document.getElementById("btn-check").remove();
     document.getElementById("btn-reset-lab").remove();
   }

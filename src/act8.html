@@ -15,7 +15,6 @@
 <h2>Equipment and Materials</h2>
 <ul>
 <li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
-<li>A code editor (such as VS Code) and a terminal emulator.</li>
 <li>The original activity files are installed in ~/act8.</li>
 </ul>
 <h2>Scenario</h2>
@@ -33,14 +32,14 @@
 <tr><td>1</td><td>Runtime/processing failure after validation passed (e.g., OSError while reading/writing).</td></tr>
 <tr><td>2</td><td>Missing CLI argument, missing token, missing/corrupt config, validation error, or existing report file.</td></tr>
 </table></div>
-</section>
-<section class="tab-panel" id="panel-part1">
-<h2>Part 1 – Run the Automated Checker and Triage the Bugs</h2>
+<h2>Run the Automated Checker and Triage the Bugs</h2>
 <p>The starter archive is already extracted in ~/act8. Confirm that it contains the following files and folders:</p>
 <pre class="code-block">├── config.json
 ├── report_runner.py
 ├── sandbox
 │   ├── input
+│   │   ├── alpha.txt
+│   │   └── beta.txt
 │   └── output
 └── test_rescue.py      # Do not edit</pre>
 <h3>Step 1</h3>
@@ -66,8 +65,8 @@ Score: 0 / 5</pre>
 </ul>
 <p class="callout">Checkpoint: Confirm test_rescue.py runs cleanly and reports 0/5 before you make any edits.</p>
 </section>
-<section class="tab-panel" id="panel-part2">
-<h2>Part 2 – Fix Bugs 1 &amp; 2: Secret Hygiene and JSON Exceptions</h2>
+<section class="tab-panel" id="panel-part1">
+<h2>Part 1 – Fix Bugs 1 &amp; 2: Secret Hygiene and JSON Exceptions</h2>
 <h3>Step 1 – Fix Bug 1 (Environment Secret &amp; Log Redaction)</h3>
 <ul>
 <li>Delete the hardcoded API_TOKEN = &quot;SUPER-SECRET-PROD-TOKEN-999&quot; line completely.</li>
@@ -91,8 +90,8 @@ Never print or log api_token itself.</li>
 <div class="chip-row"><button class="cmd-chip" data-cmd="python test_rescue.py"><code>python test_rescue.py</code></button></div>
 <p class="callout">Checkpoint: Confirm Test 1 and Test 2 now show [PASS] (2 / 5).</p>
 </section>
-<section class="tab-panel" id="panel-part3">
-<h2>Part 3 – Fix Bugs 3 &amp; 4: Validation Gate and Non-Overwrite Safety</h2>
+<section class="tab-panel" id="panel-part2">
+<h2>Part 2 – Fix Bugs 3 &amp; 4: Validation Gate and Non-Overwrite Safety</h2>
 <h3>Step 1 – Fix Bug 3 (Preflight Validation Gate)</h3>
 <p>Write a validate_config(config) function (or validation block) that runs before calling generate_report() and verifies every rule below:</p>
 <div class="table-scroll"><table>
@@ -115,8 +114,8 @@ Never print or log api_token itself.</li>
 <div class="chip-row"><button class="cmd-chip" data-cmd="python test_rescue.py"><code>python test_rescue.py</code></button></div>
 <p class="callout">Checkpoint: Confirm Tests 1–4 now show [PASS] (4 / 5).</p>
 </section>
-<section class="tab-panel" id="panel-part4">
-<h2>Part 4 – Fix Bug 5: Honest Exit Codes and Final Verification</h2>
+<section class="tab-panel" id="panel-part3">
+<h2>Part 3 – Fix Bug 5: Honest Exit Codes and Final Verification</h2>
 <h3>Step 1 – Fix Bug 5 (Honest Exit Codes &amp; Real Error Handling)</h3>
 <ul>
 <li>When len(sys.argv) != 2, log an error / usage message and return 2 (not 0).</li>
@@ -137,8 +136,13 @@ echo $?</pre>
 <p>Inspect sandbox/output/line-report.csv and logs/runner.log to confirm the report looks right and &quot;DEMO-TOKEN-123&quot; does not appear anywhere in logs/runner.log.</p>
 <p class="callout">Checkpoint: python test_rescue.py outputs Score: 5 / 5 and your manual run creates a valid CSV with clean, redacted logs.</p>
 </section>
-<section class="tab-panel" id="panel-part5">
-<h2>Part 5 – Demonstrate and Explain</h2>
+<section class="tab-panel" id="panel-submit">
+<h2>Automated Lab Checks</h2>
+<p>Run the five checks from the supplied checker against your saved script. Checking can take a few minutes.</p>
+<div class="submit-actions"><button id="btn-check-panel" class="btn btn-accent" disabled>Run All 5 Lab Checks</button></div>
+<div id="check-summary" class="check-summary muted" aria-live="polite">Run the checks to evaluate your script.</div>
+<div id="check-results" class="check-results"></div>
+<h2>Demonstrate and Explain</h2>
 <p>Demonstrate python test_rescue.py passing 5 / 5 live to your instructor, and be prepared to answer these three questions:</p>
 <ul>
 <li>Why is loading REPORT_API_TOKEN from an environment variable safer than hardcoding it in report_runner.py or storing it in config.json?</li>
@@ -157,8 +161,6 @@ echo $?</pre>
 <p>You just took a silent-failing, secret-leaking legacy script and turned it into a hardened, self-verified automation tool, and you knocked out the Python rust right in time for your upcoming final project.</p>
 <h2>Optional Extension – Trigger Exit Code 1</h2>
 <p>If you finish early, verify your exit code 1 handling manually: temporarily make one .txt file inside sandbox/input/ unreadable (or point report_path to a read-only file/folder after validation) and observe report_runner.py catching OSError, logging the processing failure, and returning exit code 1.</p>
-</section>
-<section class="tab-panel" id="panel-submit">
 <h2>Submission Requirements</h2>
 <p>Save your work in the editor before downloading your script.</p>
 <button class="btn btn-accent" id="download-script" disabled>Download report_runner.py</button>
@@ -167,9 +169,9 @@ echo $?</pre>
 <p>While collaborating and helping each other learn is encouraged, never share your code with other students. If you use AI assistance, use it only to clarify concepts or troubleshoot specific problems. Test every suggestion and make sure you fully understand the resulting implementation.</p>
 <h2>References</h2>
 <ul>
-<li>Python logging HOWTO: https://docs.python.org/3/howto/logging.html</li>
-<li>Python json documentation: https://docs.python.org/3/library/json.html</li>
-<li>Python os.getenv documentation: https://docs.python.org/3/library/os.html#os.getenv</li>
-<li>Python Errors and Exceptions: https://docs.python.org/3/tutorial/errors.html</li>
+<li><a href="https://docs.python.org/3/howto/logging.html" target="_blank" rel="noopener noreferrer">Python logging HOWTO</a></li>
+<li><a href="https://docs.python.org/3/library/json.html" target="_blank" rel="noopener noreferrer">Python json documentation</a></li>
+<li><a href="https://docs.python.org/3/library/os.html#os.getenv" target="_blank" rel="noopener noreferrer">Python os.getenv documentation</a></li>
+<li><a href="https://docs.python.org/3/tutorial/errors.html" target="_blank" rel="noopener noreferrer">Python Errors and Exceptions</a></li>
 </ul>
 </section>

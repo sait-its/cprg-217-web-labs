@@ -3,6 +3,7 @@ const { lab: labId, folder, file } = document.body.dataset;
 import { FitAddon, init as initGhostty, Terminal } from "ghostty-web";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { checkSupport, createKernel, resetDataDisk } from "unkernel/web";
+import { resetActivity8, runActivity8Checks } from "./lab-act8.js";
 import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
 const DISTRO_URL = "/distros/debian-trixie.erofs";
@@ -247,6 +248,7 @@ async function startShell(kernel, { initial = false } = {}) {
   shell = pty;
   const outputDone = pty.output.pipeTo(new WritableStream({
     write(bytes) {
+      if (vm !== kernel || shell !== pty) return;
       recordOutput(bytes);
       if (term) term.write(bytes);
     },
@@ -390,12 +392,16 @@ async function handleRunChecks() {
   switchTab("submit");
   btnCheck.disabled = true;
   btnCheckPanel.disabled = true;
+  btnResetLab.disabled = true;
+  btnRestart.disabled = true;
+  btnResetDisk.disabled = true;
   checkSummary.className = "check-summary muted";
   checkSummary.textContent = "Running all 5 lab checks inside Debian trixie…";
   checkResults.innerHTML = "";
 
   try {
-    const { results } = await runLabChecks(vm, {
+    const runChecks = labId === "act8" ? runActivity8Checks : runLabChecks;
+    const { results } = await runChecks(vm, {
       onProgress: ({ current, total, label }) => {
         checkSummary.textContent = `Running check ${current} of ${total}: ${label}…`;
       },
@@ -407,6 +413,9 @@ async function handleRunChecks() {
   } finally {
     btnCheck.disabled = false;
     btnCheckPanel.disabled = false;
+    btnResetLab.disabled = false;
+    btnRestart.disabled = false;
+    btnResetDisk.disabled = false;
   }
 }
 
@@ -471,7 +480,9 @@ async function boot() {
     setStatus("ready", `Ready (${elapsed} ms · ${useWorker ? "Worker" : "Main"})`);
     setControlsEnabled(true);
 
-    vm.exited.then(({ code, kind }) => {
+    const runningVm = vm;
+    runningVm.exited.then(({ code, kind }) => {
+      if (vm !== runningVm) return;
       setStatus("error", `VM exited (${kind}, code ${code})`);
       term.writeln(`\r\n\x1b[33m[lab] VM exited: ${kind} (code ${code})\x1b[0m`);
     });
@@ -678,8 +689,9 @@ btnResetLab?.addEventListener("click", async () => {
   if (!vm) return;
   const ok = await askConfirm({
     title: "Reset Lab Files?",
-    body:
-      "This will overwrite ~/act1/file_detective.py and restore ~/act1/evidence/ back to the original starter files.\n\n" +
+    body: labId === "act8"
+      ? "This restores the Activity 8 starter script, checker, config, and input files. Changes to those files will be lost. Other files, including generated reports and logs, remain in place."
+      : "This will overwrite ~/act1/file_detective.py and restore ~/act1/evidence/ back to the original starter files.\n\n" +
       "Warning: Any edits you made to file_detective.py or files inside ~/act1/evidence/ will be permanently lost. Other files outside ~/act1 (such as ~/.bashrc or editor configs) will not be affected.",
     confirmLabel: "Reset Lab Files",
   });
@@ -687,8 +699,14 @@ btnResetLab?.addEventListener("click", async () => {
 
   btnResetLab.disabled = true;
   try {
-    await provisionLabFiles(vm, { force: true });
-    writeShell("cd ~/act1 && echo '[lab] Restored starter file_detective.py and evidence/'\n");
+    if (labId === "act8") {
+      await resetActivity8(vm);
+    } else {
+      await provisionLabFiles(vm, { force: true });
+    }
+    checkSummary.textContent = "Lab files restored. Run the checks to evaluate your script.";
+    checkSummary.className = "check-summary muted";
+    checkResults.innerHTML = "";
     term.focus();
   } catch (err) {
     showBanner(`Reset failed: ${err?.message ?? err}`);
@@ -698,6 +716,8 @@ btnResetLab?.addEventListener("click", async () => {
 });
 
 btnRestart.addEventListener("click", () => {
+  clearReplay();
+  term.clear();
   boot();
 });
 
@@ -711,6 +731,9 @@ btnResetDisk.addEventListener("click", async () => {
   });
   if (!ok) return;
 
+  setControlsEnabled(false);
+  clearReplay();
+  term.clear();
   if (vm) {
     const oldVm = vm;
     vm = null;
