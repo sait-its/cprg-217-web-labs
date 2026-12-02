@@ -683,3 +683,8 @@ body.resizing {
 .guide-content a { overflow-wrap: anywhere; }
 
 .terminal-light canvas { filter: invert(1) hue-rotate(180deg); }
+
+.rubric-table th:first-child,
+.rubric-table td:first-child { white-space: nowrap; }
+.rubric-table th:last-child,
+.rubric-table td:last-child { text-align: right; }
