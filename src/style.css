@@ -595,23 +595,73 @@ body.resizing {
   backdrop-filter: none;
 }
 
-.fp-dialog h2 {
+.fp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 28px 48px 24px;
+  text-align: center;
+}
+
+.fp-card h2 {
+  margin: 0;
+  font-size: 20px;
   color: var(--text);
+}
+
+.fp-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text);
+  cursor: pointer;
 }
 
 .fp-hash-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
 }
 
 .fp-hash-row code {
-  flex: 1;
-  padding: 8px 10px;
-  word-break: break-all;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--code-accent);
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: clamp(13px, 1.6vw, 17px);
+  font-weight: 600;
+  letter-spacing: .03em;
+  overflow-wrap: anywhere;
+}
+
+.fp-copy {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.fp-close:hover, .fp-copy:hover { color: var(--accent); }
+.fp-copy:disabled { opacity: .5; cursor: default; }
+.fp-hint { margin: 0; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 450px) {
+  .fp-card { padding-inline: 24px; }
 }
 
 #terminal {

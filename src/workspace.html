@@ -100,15 +100,21 @@
       </form>
     </dialog>
 
-    <dialog id="fingerprint-dialog" class="confirm-dialog fp-dialog">
-      <div class="confirm-card">
-        <h2>Browser Fingerprint</h2>
+    <dialog id="fingerprint-dialog" class="confirm-dialog fp-dialog" aria-labelledby="fp-title">
+      <div class="fp-card">
+        <button type="button" id="fp-close" class="fp-close" aria-label="Close fingerprint dialog" title="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <h2 id="fp-title">Browser Fingerprint</h2>
         <div class="fp-hash-row">
           <code id="fp-hash">Computing…</code>
-          <button type="button" id="fp-copy" class="btn">Copy</button>
+          <button type="button" id="fp-copy" class="fp-copy" aria-label="Copy fingerprint" title="Copy fingerprint">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="2"/>
+              <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+            </svg>
+          </button>
         </div>
-        <div class="confirm-actions">
-          <button type="button" id="fp-close" class="btn">Close</button>
-        </div>
+        <p id="fp-status" class="fp-hint" role="status">Press ESC to close</p>
       </div>
     </dialog>

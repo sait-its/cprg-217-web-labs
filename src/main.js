@@ -32,6 +32,7 @@ const fpDialog = document.getElementById("fingerprint-dialog");
 const fpHashEl = document.getElementById("fp-hash");
 const fpCopyBtn = document.getElementById("fp-copy");
 const fpCloseBtn = document.getElementById("fp-close");
+const fpStatus = document.getElementById("fp-status");
 
 const checkSummary = document.getElementById("check-summary");
 const checkResults = document.getElementById("check-results");
@@ -540,7 +541,7 @@ function computeBrowserFingerprint() {
 btnFingerprint.addEventListener("click", () => {
   fpHashEl.textContent = "Computing…";
   fpCopyBtn.disabled = true;
-  fpCopyBtn.textContent = "Copy";
+  fpStatus.textContent = "Press ESC to close";
   fpDialog.showModal();
   try {
     fpHashEl.textContent = computeBrowserFingerprint();
@@ -565,12 +566,12 @@ fpCopyBtn.addEventListener("click", async () => {
       selection.removeAllRanges();
       if (!copied) throw new Error("Copy failed");
     }
-    fpCopyBtn.textContent = "Copied!";
+    fpStatus.textContent = "Copied!";
     setTimeout(() => {
-      fpCopyBtn.textContent = "Copy";
+      fpStatus.textContent = "Press ESC to close";
     }, 1500);
   } catch {
-    fpCopyBtn.textContent = "Failed";
+    fpStatus.textContent = "Copy failed. Select the fingerprint to copy it.";
   }
 });
 
