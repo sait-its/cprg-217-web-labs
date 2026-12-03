@@ -1,0 +1,6 @@
+{
+  "input_dir": "sandbox/input",
+  "output_dir": "sandbox/output",
+  "report_name": "line-report.csv",
+  "max_files": 10
+}

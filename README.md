@@ -72,7 +72,7 @@ flowchart LR
   3. **Python 3.15.2** (`astral-sh/python-build-standalone`, `aarch64-unknown-linux-gnu-install_only_stripped`) is extracted into `/usr/local`.
 
 ### 4. Baked Lab Files, Read-Only Reset Templates & Resilient `python` Symlinks
-- Starter files for all five activities (`scripts/act1/`, `scripts/act2/`, `scripts/act3/`, `scripts/act7/`, and `scripts/act8_files.zip`) are baked directly into `/home/student/{act1,act2,act3,act7,act8}` inside the EROFS image, keeping browser startup fast (~350–700 ms).
+- Starter files for all five activities (`scripts/act1/`, `scripts/act2/`, `scripts/act3/`, `scripts/act7/`, and `scripts/act8/`) are baked directly into `/home/student/{act1,act2,act3,act7,act8}` inside the EROFS image, keeping browser startup fast (~350–700 ms).
 - Pristine read-only templates are stored under `/usr/share/cprg217/` (`root:root`) so **Reset Lab Files** can cleanly restore `~/act1`, `~/act7` (including clearing `reports/`, `logs/`, and `crontab`), and `~/act8` without touching other labs or shell configs.
 - `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.2) so both `python` and `python3` work reliably — even if a returning student has an older IndexedDB overlay.
 
@@ -134,7 +134,7 @@ cprg-217-web-labs/
 │   ├── act2/                         # Activity 2 starter scaffold (create-workspace.sh)
 │   ├── act3/                         # Activity 3 starter scaffold (linux-sys-info.sh)
 │   ├── act7/                         # Activity 7 starter files (daily-report.sh + data/servers.txt)
-│   └── act8_files.zip                # Activity 8 starter archive unpacked into ~/act8
+│   └── act8/                         # Activity 8 starter files and sandbox
 └── public/
     └── distros/
         └── debian-trixie.erofs       # Generated EROFS image (gitignored; build via npm run build:image)

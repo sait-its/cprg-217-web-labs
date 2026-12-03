@@ -15,7 +15,7 @@ fetch("/server-name.txt", { cache: "no-store" })
 const labs = [
   { id: "act1", title: "Python File Processing", description: "Inspect files and identify duplicate evidence using Python and MD5 hashes.", file: "file_detective.py" },
   { id: "act2", title: "Project Workspace Builder", description: "Write and test a Bash script that creates project folders and protects existing work.", file: "create-workspace.sh" },
-  { id: "act3", title: "Linux System Information Collector", description: "Use shell pipelines to inspect CPU, memory, disk usage and local accounts.", file: "linux-sys-info.sh" },
+  { id: "act3", title: "Linux System Information Collector", description: "Use shell scripts to inspect CPU, memory, disk usage and local accounts.", file: "linux-sys-info.sh" },
   { id: "act7", title: "Scheduled System Reporting", description: "Schedule a Bash report with cron and diagnose failures using its logs.", file: "daily-report.sh" },
   { id: "act8", title: "Broken Automation Rescue", description: "Repair a Python reporting script and verify five fixes with the supplied checker.", file: "report_runner.py" },
 ];
