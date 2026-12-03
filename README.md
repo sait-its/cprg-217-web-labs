@@ -189,6 +189,8 @@ This project is designed to deploy statically to Cloudflare with zero per-studen
 
 The production container serves the static app and its Debian EROFS image together. The multi-stage build creates the root filesystem, builds the Vite app, and copies both into an nginx runtime. nginx serves byte-range requests and the cross-origin isolation headers needed by the browser VM. The image build downloads Debian packages and the Python standalone release, and can take some time. The EROFS builder currently requires an amd64 build platform (an arm64 host needs amd64 emulation).
 
+Set `SERVER_NAME` to a public-facing label for the host (for example, `SERVER_NAME=app-srv-p700` in a Compose `.env` file). The container exposes that value on the landing page; it is supplied explicitly, not detected from the Docker host. Leave it unset to hide the label. Recreate the container after changing it. Do not put secrets in this value.
+
 Run locally with Docker Compose:
 
 ```bash

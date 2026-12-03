@@ -5,6 +5,8 @@ services:
       context: .
       dockerfile: scripts/Dockerfile.image
       target: web
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-}
     ports:
       - "8080:8080"
     restart: unless-stopped

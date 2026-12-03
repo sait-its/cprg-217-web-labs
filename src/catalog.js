@@ -1,5 +1,17 @@
 import "./style.css";
 
+// The container supplies this text at startup; static/dev deployments may omit it.
+fetch("/server-name.txt", { cache: "no-store" })
+  .then(response => response.ok && response.headers.get("content-type")?.startsWith("text/plain") ? response.text() : "")
+  .then(name => {
+    const element = document.getElementById("server-name");
+    if (element && name.trim()) {
+      element.textContent = `Served by: ${name.trim()}`;
+      element.hidden = false;
+    }
+  })
+  .catch(() => {});
+
 const labs = [
   { id: "act1", title: "Python File Processing", description: "Inspect files and identify duplicate evidence using Python and MD5 hashes.", file: "file_detective.py" },
   { id: "act2", title: "Project Workspace Builder", description: "Write and test a Bash script that creates project folders and protects existing work.", file: "create-workspace.sh" },
