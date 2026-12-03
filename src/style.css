@@ -656,11 +656,12 @@ body.resizing {
   margin: auto;
   padding: clamp(28px, 7vw, 72px) 24px;
 }
+.catalog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .catalog header p, .catalog small {
-  font: 600 .8rem ui-monospace, monospace;
+  font: 600 1rem ui-monospace, monospace;
   color: var(--accent);
 }
-.catalog h1 { font-size: clamp(2rem, 6vw, 3.7rem); letter-spacing: -.045em; margin: .25em 0 .7em; }
+.catalog h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); letter-spacing: -.045em; margin: .25em 0 .7em; }
 .catalog nav { border-top: 1px solid var(--border); }
 .catalog nav a {
   position: relative;
@@ -687,4 +688,6 @@ body.resizing {
 .rubric-table th:first-child,
 .rubric-table td:first-child { white-space: nowrap; }
 .rubric-table th:last-child,
-.rubric-table td:last-child { text-align: right; }
+.rubric-table td:last-child,
+.marks-right th:last-child,
+.marks-right td:last-child { text-align: right; }

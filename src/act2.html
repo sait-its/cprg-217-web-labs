@@ -15,7 +15,6 @@
 <h2>Equipment and Materials</h2>
 <ul>
 <li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
-<li>A text editor (such as nano, vim, neovim, or VS Code)</li>
 <li>Your Linux home directory ($HOME) as your working space</li>
 </ul>
 <h2>Scenario</h2>
@@ -85,7 +84,8 @@
 <li>Print a completion message showing the full workspace location.</li>
 </ul>
 <h3>Step 4</h3>
-<p>Run your script: ./create-workspace.sh</p>
+<p>Run your script:</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="./create-workspace.sh"><code>./create-workspace.sh</code></button></div>
 <p>Inspect the created directories using ls -la (or your file manager) to confirm that documents/, scripts/, and output/ all exist inside the project folder.</p>
 <p class="callout">Checkpoint: Confirm in the terminal that the project directory and all three standard subfolders were created in the expected location.</p>
 </section>
@@ -148,52 +148,45 @@
 </ul>
 <p class="callout">Checkpoint: Confirm that re-running the script against an existing workspace prints a clear message, exits cleanly without erroring out on mkdir, and leaves your edited README.txt completely unchanged.</p>
 </section>
-<section class="tab-panel" id="panel-part5">
-<h2>Part 5 – Test, Verify, and Explain</h2>
-<h3>Step 1</h3>
-<p>Run all four tests below and record your Actual Result and Pass/Fail status in the table:</p>
-<div class="table-scroll"><table>
-<tr><th>#</th><th>Test Case</th><th>Expected Result</th><th>Actual Result</th><th>Pass / Fail</th></tr>
-<tr><td>1</td><td>Create HelpdeskPortal in a normal destination (e.g., $HOME/workspace-tests).</td><td>Project folder, all three subfolders, and README.txt are created.</td><td></td><td></td></tr>
-<tr><td>2</td><td>Create Campus Network Upgrade inside $HOME/Class Projects.</td><td>Spaces in both names are handled correctly; single project folder created with all items inside.</td><td></td><td></td></tr>
-<tr><td>3</td><td>Run ./create-workspace.sh &quot;OnlyOneArg&quot; without the destination argument.</td><td>Usage message displayed; script exits; no workspace created.</td><td></td><td></td></tr>
-<tr><td>4</td><td>Edit README.txt in an existing workspace, then rerun the script with the same arguments.</td><td>Script displays an existing-workspace message and stops; edited README.txt remains unchanged.</td><td></td><td></td></tr>
-</table></div>
-<h3>Step 2</h3>
-<p>Be prepared to demonstrate your script to your instructor and make one small live change on the spot, such as:</p>
+<section class="tab-panel" id="panel-submit">
+<h2>Automated Lab Checks</h2>
+<p>Save your script in <code>~/act2/create-workspace.sh</code> before running the five checks. The checks create temporary workspaces in your home directory.</p>
+<div class="submit-actions"><button id="btn-check-panel" class="btn btn-accent" disabled>Run All 5 Lab Checks</button></div>
+<div id="check-summary" class="check-summary muted" aria-live="polite">Run the checks to evaluate your script.</div>
+<div id="check-results" class="check-results"></div>
+<h2>Demonstrate</h2>
+<p>Demonstrate your script to your instructor:</p>
 <ul>
-<li>Adding a resources subfolder through your existing loop.</li>
-<li>Adding the destination path to README.txt.</li>
-<li>Updating the completion message to include the project name.</li>
+<li>Run <code>./create-workspace.sh "HelpdeskPortal" "$HOME/workspace-tests"</code> and show the project folder, all three subfolders, and README.txt.</li>
+<li>Run <code>./create-workspace.sh "Campus Network Upgrade" "$HOME/Class Projects"</code> and show that spaces are preserved in both names.</li>
+<li>Run the script with only one argument and show the usage message and nonzero exit.</li>
+<li>Edit an existing workspace's README.txt, rerun the script with the same arguments, and show that the file remains unchanged.</li>
 </ul>
 <h2>Common Pitfalls and Tips</h2>
 <ul>
-<li>Permission denied when running ./create-workspace.sh? Run chmod +x create-workspace.sh first.</li>
-<li>Getting multiple broken folders like Campus, Network, and Upgrade? You forgot double quotes around a variable! Always quote path variables like &quot;$project_path&quot; and &quot;$project_path/$sub&quot;.</li>
-<li>Syntax error on [ or ]? Bash requires spaces around square brackets: [ &quot;$#&quot; -ne 2 ], not [&quot;$#&quot; -ne 2].</li>
-<li>mkdir: cannot create directory ... No such file or directory? Add the -p flag (mkdir -p) so Bash creates missing parent folders (like $HOME/Class Projects) automatically.</li>
-<li>Script overwrote your edited README.txt? Check the order of your code—the if [ -e &quot;$project_path&quot; ] check must run before mkdir and cat &lt;&lt;EOF, and must include exit 1.</li>
+<li>If the script is not executable, run <code>chmod +x ~/act2/create-workspace.sh</code>.</li>
+<li>Quote path variables to preserve spaces in names.</li>
+<li>Use spaces around the brackets in Bash conditions and create missing parent directories with <code>mkdir -p</code>.</li>
+<li>Check for an existing project before creating folders or writing README.txt.</li>
 </ul>
-</section>
-<section class="tab-panel" id="panel-submit">
 <h2>Wrap Up</h2>
-<p>Double-check that your final create-workspace.sh is saved, executable, and passes all four test cases in Part 5 without errors.</p>
+<p>Double-check that your final create-workspace.sh is saved, executable, and passes all four demonstration cases without errors.</p>
 <p>You just turned a tedious, mistake-prone sequence of manual commands into a single reusable Bash tool that respects spaces, generates starter documentation automatically, and refuses to clobber existing work. Your next project setup takes two seconds instead of five minutes—leaving plenty of time to grab that second cup of coffee.</p>
 <h2>Rubrics</h2>
-<div class="table-scroll"><table>
+<div class="table-scroll"><table class="marks-right">
 <tr><th>Criteria</th><th>Marks</th></tr>
 <tr><td>Arguments and variables implemented properly</td><td>1</td></tr>
 <tr><td>Standard subfolders created using a loop</td><td>1</td></tr>
 <tr><td>Spaces in project name and destination handled correctly</td><td>1</td></tr>
-<tr><td>Personalized README.txt generated and existing workspaces preserved</td><td>1</td></tr>
-<tr><td>Completed test evidence, live modification, and oral explanation</td><td>1</td></tr>
+<tr><td>Personalized README.txt generated</td><td>1</td></tr>
+<tr><td>Existing workspace reported and preserved with exit status 1</td><td>1</td></tr>
 <tr><td>Total</td><td>5</td></tr>
 </table></div>
 <h2>Submission Requirements</h2>
 <p>Save your script in the editor before downloading it from <code>~/act2/create-workspace.sh</code>.</p>
 <button class="btn btn-accent" id="download-script" disabled>Download create-workspace.sh</button>
 <p role="status" id="download-status"></p>
-<p>Submit your completed create-workspace.sh script and a Word document for 4-row Test Results Table (Expected Result, Actual Result, and Pass/Fail) to D2L before the due date.</p>
+<p>Submit your completed create-workspace.sh script to D2L before the due date.</p>
 <p>You must be able to explain every line of your submitted script and demonstrate your completed results in person to your instructor before the due date. While collaborating and helping each other learn is encouraged, never share your script or test evidence with other students. If you use AI assistance, use it only to clarify concepts or troubleshoot specific problems—test every suggestion and make sure you fully understand the resulting implementation.</p>
 <h2>References</h2>
 <ul>

@@ -4,6 +4,7 @@ import { FitAddon, init as initGhostty, Terminal } from "ghostty-web";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { checkSupport, createKernel, resetDataDisk } from "unkernel/web";
 import { resetActivity8, runActivity8Checks } from "./lab-act8.js";
+import { runActivity2Checks } from "./lab-act2.js";
 import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
 const DISTRO_URL = "/distros/debian-trixie.erofs";
@@ -347,7 +348,7 @@ async function handleRunChecks() {
   switchTab("submit");
   btnCheck.disabled = true;
   btnCheckPanel.disabled = true;
-  btnResetLab.disabled = true;
+  if (btnResetLab) btnResetLab.disabled = true;
   btnRestart.disabled = true;
   btnResetDisk.disabled = true;
   checkSummary.className = "check-summary muted";
@@ -355,7 +356,8 @@ async function handleRunChecks() {
   checkResults.innerHTML = "";
 
   try {
-    const runChecks = labId === "act8" ? runActivity8Checks : runLabChecks;
+    const runChecks = labId === "act2" ? runActivity2Checks :
+      labId === "act8" ? runActivity8Checks : runLabChecks;
     const { results } = await runChecks(vm, {
       onProgress: ({ current, total, label }) => {
         checkSummary.textContent = `Running check ${current} of ${total}: ${label}…`;
@@ -368,7 +370,7 @@ async function handleRunChecks() {
   } finally {
     btnCheck.disabled = false;
     btnCheckPanel.disabled = false;
-    btnResetLab.disabled = false;
+    if (btnResetLab) btnResetLab.disabled = false;
     btnRestart.disabled = false;
     btnResetDisk.disabled = false;
   }

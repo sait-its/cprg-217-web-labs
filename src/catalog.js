@@ -28,7 +28,7 @@ if (selected) {
     button.className = panel.classList.contains("active") ? "tab active" : "tab";
     button.dataset.tab = id;
     button.textContent = id === "overview" ? "Overview" : id === "submit" ?
-      (["act1", "act8"].includes(selected.id) ? "Check & Submit" : "Submission") : "Part " + id.slice(4);
+      (["act1", "act2", "act8"].includes(selected.id) ? "Check & Submit" : "Submission") : "Part " + id.slice(4);
     tabs.append(button);
   }
   const toolbar = document.querySelector(".terminal-quick");
@@ -45,8 +45,10 @@ if (selected) {
     button.textContent = label;
     toolbar.insertBefore(button, toolbar.querySelector(".toolbar-sep"));
   }
-  if (!["act1", "act8"].includes(selected.id)) {
+  if (!["act1", "act2", "act8"].includes(selected.id)) {
     document.getElementById("btn-check").remove();
+  }
+  if (!["act1", "act8"].includes(selected.id)) {
     document.getElementById("btn-reset-lab").remove();
   }
   document.body.dataset.lab = selected.id;
@@ -54,6 +56,22 @@ if (selected) {
   if (selected.file) document.body.dataset.file = selected.file;
   await import("./main.js");
 } else {
+  const themeButton = document.getElementById("catalog-theme");
+  const updateThemeButton = () => {
+    const isLight = document.documentElement.dataset.theme === "light";
+    document.getElementById("catalog-sun").classList.toggle("hidden", isLight);
+    document.getElementById("catalog-moon").classList.toggle("hidden", !isLight);
+    themeButton.title = isLight ? "Switch to dark mode" : "Switch to light mode";
+    themeButton.setAttribute("aria-label", isLight ? "Switch to dark mode" : "Switch to light mode");
+  };
+  updateThemeButton();
+  themeButton.addEventListener("click", () => {
+    const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = nextTheme;
+    localStorage.setItem("unkernel-lab-theme", nextTheme);
+    updateThemeButton();
+  });
+
   const list = document.getElementById("lab-list");
   for (const lab of labs) {
     const link = document.createElement("a");
