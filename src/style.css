@@ -14,6 +14,8 @@
   --accent-bg: #238636;
   --danger: #f85149;
   --danger-text: #ffa198;
+  --banner-bg: rgba(248, 81, 73, 0.14);
+  --banner-text: #ffdcd7;
   --warn: #d29922;
 }
 
@@ -33,6 +35,8 @@
   --accent-bg: #1f883d;
   --danger: #cf222e;
   --danger-text: #cf222e;
+  --banner-bg: #ffebe9;
+  --banner-text: #82071e;
   --warn: #9a6700;
 }
 
@@ -675,9 +679,9 @@ body.resizing {
   padding: 10px 12px;
   border-radius: 6px;
   font-size: 13px;
-  background: rgba(248, 81, 73, 0.14);
+  background: var(--banner-bg);
   border: 1px solid var(--danger);
-  color: #ffdcd7;
+  color: var(--banner-text);
   white-space: pre-wrap;
 }
 
@@ -741,3 +745,29 @@ body.resizing {
 .rubric-table td:last-child,
 .marks-right th:last-child,
 .marks-right td:last-child { text-align: right; }
+
+.copy-block {
+  position: relative;
+}
+
+.copy-block .code-block {
+  padding-right: 70px;
+}
+
+.copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.copy-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

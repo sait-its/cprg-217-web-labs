@@ -14,13 +14,12 @@
 <h2>Equipment and Materials</h2>
 <ul>
 <li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
-<li>A text editor (such as nano, vim, or neovim)</li>
 </ul>
 <h2>Scenario</h2>
 <p>Every morning, a junior technician logs into the Linux server, runs daily-report.sh from its project folder, and checks the generated report. Tired of doing it manually, the team decides to hand the script off to cron, only to discover that the scheduled job silently fails, even though the exact same script runs fine whenever anyone launches it from its own folder.</p>
 <p>Your task is to uncover why the script fails outside its directory, harden it for unattended execution, verify log capture, run it on a short cron schedule, diagnose a planted scheduling bug from the logs, and document the production 8:00 a.m. schedule.</p>
 <h2>Activity Rules and Scope</h2>
-<p>Your working folder (for example, $HOME/activity7) uses these four items:</p>
+<p>Your working folder (for example, <code>$HOME/act7</code>) uses these four items:</p>
 <div class="table-scroll"><table>
 <tr><th>Item</th><th>Purpose</th></tr>
 <tr><td>daily-report.sh</td><td>Working reporting script</td></tr>
@@ -40,17 +39,17 @@
 <h2>Part 1 – Establish a Manual Baseline</h2>
 <p>Before touching cron, reproduce the working-directory problem manually.</p>
 <h3>Step 1</h3>
-<p>The VM includes the starter files in ~/activity7. Inspect the supplied layout. These commands show how it was created:</p>
-<pre class="code-block">mkdir -p &quot;$HOME/activity7/data&quot; &quot;$HOME/activity7/reports&quot; &quot;$HOME/activity7/logs&quot;
-cd &quot;$HOME/activity7&quot;
-cat &lt;&lt; &#x27;EOF&#x27; &gt; &quot;$HOME/activity7/data/servers.txt&quot;
+<p>The VM includes the starter files in <code>~/act7</code>. Inspect the supplied layout. These commands show how it was created:</p>
+<pre class="code-block">mkdir -p &quot;$HOME/act7/data&quot; &quot;$HOME/act7/reports&quot; &quot;$HOME/act7/logs&quot;
+cd &quot;$HOME/act7&quot;
+cat &lt;&lt; &#x27;EOF&#x27; &gt; &quot;$HOME/act7/data/servers.txt&quot;
 web-01.lab.internal
 app-01.lab.internal
 db-01.lab.internal
 file-01.lab.internal
 EOF</pre>
 <h3>Step 2</h3>
-<p>Inspect the supplied executable ~/activity7/daily-report.sh and compare it with the starter below:</p>
+<p>Inspect the supplied executable <code>~/act7/daily-report.sh</code> and compare it with the starter below:</p>
 <pre class="code-block">#!/usr/bin/env bash
 
 # Starter reporting script (uses relative paths)
@@ -67,14 +66,13 @@ report_file=&quot;reports/report-$(date +%Y%m%d-%H%M%S).txt&quot;
 } &gt; &quot;$report_file&quot;
 
 echo &quot;Report saved to $report_file&quot;</pre>
-<p>Run the script from inside $HOME/activity7 and inspect the generated report:</p>
+<p>Run the script from inside <code>$HOME/act7</code> and inspect the generated report:</p>
 <pre class="code-block">./daily-report.sh
 ls -la reports/
 cat reports/report-*.txt</pre>
 <h3>Step 3</h3>
 <p>Now change to a different directory (such as your home directory) and run the script using its absolute path:</p>
-<pre class="code-block">cd &quot;$HOME&quot;
-&quot;$HOME/activity7/daily-report.sh&quot;</pre>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cd &quot;$HOME&quot; &amp;&amp; &quot;$HOME/act7/daily-report.sh&quot; &amp;&amp; cd &quot;$HOME/act7&quot;"><code>cd &quot;$HOME&quot; &amp;&amp; &quot;$HOME/act7/daily-report.sh&quot; &amp;&amp; cd &quot;$HOME/act7&quot;</code></button></div>
 <p>Observe the error output carefully.</p>
 <p class="callout">Checkpoint: Explain why launching daily-report.sh by its full absolute path did not fix the relative paths (data/servers.txt and reports/) inside the script.</p>
 </section>
@@ -82,48 +80,46 @@ cat reports/report-*.txt</pre>
 <h2>Part 2 – Adapt the Script for Unattended Execution</h2>
 <p>Refactor daily-report.sh so it runs reliably from any working directory without human interaction.</p>
 <h3>Step 1</h3>
-<p>At the top of daily-report.sh, define a single absolute base-directory variable pointing to your activity folder (run pwd inside activity7 if unsure of your exact username/path):</p>
-<pre class="code-block">BASE_DIR=&quot;/home/&lt;your-username&gt;/activity7&quot;</pre>
+<p>At the top of daily-report.sh, define a single absolute base-directory variable pointing to your activity folder (run pwd inside act7 if unsure of your exact username/path):</p>
+<pre class="code-block">BASE_DIR=&quot;/home/&lt;your-username&gt;/act7&quot;</pre>
 <p>Derive your input file and report directory paths from $BASE_DIR and wrap every path variable in double quotes (&quot;$DATA_FILE&quot;, &quot;$REPORT_DIR&quot;, &quot;$REPORT_FILE&quot;).</p>
 <h3>Step 2</h3>
 <p>Add unattended-execution safeguards to daily-report.sh:</p>
 <ul>
 <li>Verify that the required input file exists and is readable ([ -r &quot;$DATA_FILE&quot; ]).</li>
-<li>If a check fails, write a clear, timestamped error message to standard error (&gt;&amp;2) and exit with a nonzero status (exit 1).</li>
+<li>If a check fails, write a clear, timestamped error message that includes the exact words &ldquo;<code>data file not found or unreadable</code>&rdquo; to <strong>standard error</strong> (<code>&gt;&amp;2</code>) and exit with a nonzero status (<code>exit 1</code>).</li>
 <li>Ensure the reports directory exists (mkdir -p &quot;$REPORT_DIR&quot;).</li>
 <li>Generate a uniquely timestamped report filename inside $REPORT_DIR.</li>
 <li>Avoid any interactive prompts (read, confirmation menus, etc.).</li>
-<li>Print a clear, timestamped success message only after the report has been successfully created.</li>
+<li>Print a clear, timestamped success message that includes the exact words &ldquo;<code>saved successfully</code>&rdquo; <strong>only</strong> after the report has been successfully created.</li>
 </ul>
 <h3>Step 3</h3>
-<p>Test your adapted script from your home directory (outside activity7):</p>
-<pre class="code-block">cd &quot;$HOME&quot;
-&quot;$HOME/activity7/daily-report.sh&quot;
-ls -la &quot;$HOME/activity7/reports&quot;</pre>
-<p class="callout">Checkpoint: Confirm the script succeeds when launched from $HOME and creates a new timestamped report inside activity7/reports/.</p>
+<p>Test your adapted script from your home directory (outside act7):</p>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cd &quot;$HOME&quot; &amp;&amp; &quot;$HOME/act7/daily-report.sh&quot; &amp;&amp; ls -la &quot;$HOME/act7/reports&quot; &amp;&amp; cd &quot;$HOME/act7&quot;"><code>cd &quot;$HOME&quot; &amp;&amp; &quot;$HOME/act7/daily-report.sh&quot; &amp;&amp; ls -la &quot;$HOME/act7/reports&quot; &amp;&amp; cd &quot;$HOME/act7&quot;</code></button></div>
+<p class="callout">Checkpoint: Confirm the script succeeds when launched from $HOME and creates a new timestamped report inside act7/reports/.</p>
 </section>
 <section class="tab-panel" id="panel-part3">
 <h2>Part 3 – Capture Output and Errors Before Scheduling</h2>
 <p>Before adding anything to cron, test output redirection manually so you know both normal messages and errors will be recorded.</p>
 <h3>Step 1</h3>
-<p>Confirm the logs/ directory already exists (ls -ld &quot;$HOME/activity7/logs&quot;). Remember that shell redirection (&gt;&gt;) cannot create a missing parent directory.</p>
+<p>Confirm the logs/ directory already exists (<code>ls -ld &quot;$HOME/act7/logs&quot;</code>). Remember that shell redirection (&gt;&gt;) cannot create a missing parent directory.</p>
 <h3>Step 2</h3>
 <p>Run your script manually with output redirection (replace /home/student with your actual home directory path):</p>
-<pre class="code-block">/bin/bash &quot;/home/student/activity7/daily-report.sh&quot; &gt;&gt; &quot;/home/student/activity7/logs/cron.log&quot; 2&gt;&amp;1</pre>
+<div class="chip-row"><button class="cmd-chip" data-cmd="/bin/bash &quot;/home/student/act7/daily-report.sh&quot; &gt;&gt; &quot;/home/student/act7/logs/cron.log&quot; 2&gt;&amp;1"><code>/bin/bash &quot;/home/student/act7/daily-report.sh&quot; &gt;&gt; &quot;/home/student/act7/logs/cron.log&quot; 2&gt;&amp;1</code></button></div>
 <p>Understand what each operator does:</p>
 <ul>
 <li>&gt;&gt; appends standard output (file descriptor 1) to cron.log without erasing earlier entries.</li>
 <li>2&gt;&amp;1 redirects standard error (file descriptor 2) to the same destination as standard output so errors are captured too.</li>
 </ul>
 <p>Inspect the log file:</p>
-<div class="chip-row"><button class="cmd-chip" data-cmd="cat &quot;$HOME/activity7/logs/cron.log&quot;"><code>cat &quot;$HOME/activity7/logs/cron.log&quot;</code></button></div>
+<div class="chip-row"><button class="cmd-chip" data-cmd="cat &quot;$HOME/act7/logs/cron.log&quot;"><code>cat &quot;$HOME/act7/logs/cron.log&quot;</code></button></div>
 <h3>Step 3</h3>
 <p>Test error capture by deliberately triggering a failure:</p>
 <ul>
-<li>Temporarily rename data/servers.txt to data/servers.bak.</li>
+<li>Temporarily rename <code>data/servers.txt</code> to <code>data/servers.bak</code>:<div class="chip-row"><button class="cmd-chip" data-cmd="mv &quot;$HOME/act7/data/servers.txt&quot; &quot;$HOME/act7/data/servers.bak&quot;"><code>mv &quot;$HOME/act7/data/servers.txt&quot; &quot;$HOME/act7/data/servers.bak&quot;</code></button></div></li>
 <li>Re-run the exact redirected command from Step 2.</li>
-<li>Inspect logs/cron.log and confirm your error message was recorded.</li>
-<li>Restore the file immediately: mv &quot;$HOME/activity7/data/servers.bak&quot; &quot;$HOME/activity7/data/servers.txt&quot;.</li>
+<li>Inspect <code>logs/cron.log</code> and confirm your error message was recorded:<div class="chip-row"><button class="cmd-chip" data-cmd="cat &quot;$HOME/act7/logs/cron.log&quot;"><code>cat &quot;$HOME/act7/logs/cron.log&quot;</code></button></div></li>
+<li>Restore the file immediately:<div class="chip-row"><button class="cmd-chip" data-cmd="mv &quot;$HOME/act7/data/servers.bak&quot; &quot;$HOME/act7/data/servers.txt&quot;"><code>mv &quot;$HOME/act7/data/servers.bak&quot; &quot;$HOME/act7/data/servers.txt&quot;</code></button></div></li>
 </ul>
 <p class="callout">Checkpoint: Confirm logs/cron.log shows both a successful completion entry and your deliberately triggered error entry.</p>
 </section>
@@ -136,13 +132,12 @@ ls -la &quot;$HOME/activity7/reports&quot;</pre>
 <p>Preserve any existing entries already in your crontab.</p>
 <h3>Step 2</h3>
 <p>Add a temporary test entry at the bottom of your crontab to run every minute (replace /home/student with your actual absolute path):</p>
-<pre class="code-block">* * * * * /bin/bash &quot;/home/student/activity7/daily-report.sh&quot; &gt;&gt; &quot;/home/student/activity7/logs/cron.log&quot; 2&gt;&amp;1</pre>
+<div class="copy-block"><pre class="code-block">* * * * * /bin/bash &quot;/home/student/act7/daily-report.sh&quot; &gt;&gt; &quot;/home/student/act7/logs/cron.log&quot; 2&gt;&amp;1</pre><button type="button" class="copy-btn" data-copy="* * * * * /bin/bash &quot;/home/student/act7/daily-report.sh&quot; &gt;&gt; &quot;/home/student/act7/logs/cron.log&quot; 2&gt;&amp;1">Copy</button></div>
 <p>Save and exit the editor, then verify your entry was installed:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="crontab -l"><code>crontab -l</code></button></div>
 <h3>Step 3</h3>
 <p>Wait at least three full minutes without running the script manually. Then check your reports and log file:</p>
-<pre class="code-block">ls -la &quot;$HOME/activity7/reports&quot;
-tail -n 10 &quot;$HOME/activity7/logs/cron.log&quot;</pre>
+<div class="chip-row"><button class="cmd-chip" data-cmd="ls -la &quot;$HOME/act7/reports&quot; &amp;&amp; tail -n 10 &quot;$HOME/act7/logs/cron.log&quot;"><code>ls -la &quot;$HOME/act7/reports&quot; &amp;&amp; tail -n 10 &quot;$HOME/act7/logs/cron.log&quot;</code></button></div>
 <p class="callout">Checkpoint: Identify at least two timestamped reports generated automatically by cron alongside their matching entries in logs/cron.log.</p>
 </section>
 <section class="tab-panel" id="panel-part5">
@@ -150,12 +145,11 @@ tail -n 10 &quot;$HOME/activity7/logs/cron.log&quot;</pre>
 <p>Now simulate a realistic scheduling mistake: a typo in the script path while the log destination stays valid.</p>
 <h3>Step 1</h3>
 <p>Edit your crontab (crontab -e) and deliberately break the script filename while keeping the log path intact. For example, change daily-report.sh to daily-reports.sh:</p>
-<pre class="code-block">* * * * * /bin/bash &quot;/home/student/activity7/daily-reports.sh&quot; &gt;&gt; &quot;/home/student/activity7/logs/cron.log&quot; 2&gt;&amp;1</pre>
+<div class="copy-block"><pre class="code-block">* * * * * /bin/bash &quot;/home/student/act7/daily-reports.sh&quot; &gt;&gt; &quot;/home/student/act7/logs/cron.log&quot; 2&gt;&amp;1</pre><button type="button" class="copy-btn" data-copy="* * * * * /bin/bash &quot;/home/student/act7/daily-reports.sh&quot; &gt;&gt; &quot;/home/student/act7/logs/cron.log&quot; 2&gt;&amp;1">Copy</button></div>
 <p>Save and exit.</p>
 <h3>Step 2</h3>
 <p>Wait two full minutes and check both reports/ and logs/cron.log:</p>
-<pre class="code-block">ls -la &quot;$HOME/activity7/reports&quot;
-tail -n 10 &quot;$HOME/activity7/logs/cron.log&quot;</pre>
+<div class="chip-row"><button class="cmd-chip" data-cmd="ls -la &quot;$HOME/act7/reports&quot; &amp;&amp; tail -n 10 &quot;$HOME/act7/logs/cron.log&quot;"><code>ls -la &quot;$HOME/act7/reports&quot; &amp;&amp; tail -n 10 &quot;$HOME/act7/logs/cron.log&quot;</code></button></div>
 <p>Notice that:</p>
 <ul>
 <li>No new report file was generated.</li>
@@ -165,25 +159,28 @@ tail -n 10 &quot;$HOME/activity7/logs/cron.log&quot;</pre>
 <p>Correct the typo in crontab -e (changing daily-reports.sh back to daily-report.sh), save, wait 2 full minutes, and verify that a new scheduled report appears and a fresh success entry is written to logs/cron.log.</p>
 <p class="callout">Checkpoint: Capture a log excerpt from cron.log showing both the incorrect-path error and the subsequent successful scheduled run after your fix.</p>
 <h3>Step 4</h3>
-<p>Record the production crontab entry that would run your report automatically every morning at 8:00 a.m. as a comment line in the script (according to the cron service&#x27;s configured time zone). You do not need to leave this daily entry active.</p>
+<p>Add a new production crontab entry that would run your report automatically every morning at 8:00 a.m. as a <strong>comment</strong> line in your crontab (according to the cron service&#x27;s configured time zone). You do <strong>not need to leave this daily entry active</strong>.</p>
 <h2>Optional Extension – Dynamic Script Directory Discovery</h2>
-<p>Instead of hard-coding BASE_DIR=&quot;/home/&lt;your-username&gt;/activity7&quot;, modify daily-report.sh so it automatically discovers its own directory regardless of where the folder is moved:</p>
+<p>Instead of hard-coding BASE_DIR=&quot;/home/&lt;your-username&gt;/act7&quot;, modify daily-report.sh so it automatically discovers its own directory regardless of where the folder is moved:</p>
 <pre class="code-block">BASE_DIR=&quot;$(cd &quot;$(dirname &quot;${BASH_SOURCE[0]}&quot;)&quot; &amp;&amp; pwd)&quot;</pre>
-<p>Move or copy the activity7 folder to another location inside $HOME and verify that the script still locates data/servers.txt and writes to reports/ without editing BASE_DIR.</p>
+<p>Move or copy the act7 folder to another location inside $HOME and verify that the script still locates data/servers.txt and writes to reports/ without editing BASE_DIR.</p>
 </section>
 <section class="tab-panel" id="panel-submit">
+<h2>Automated Lab Checks</h2>
+<p>Save your script in <code>~/act7/daily-report.sh</code> and complete Parts 1–5 before running the five checks.</p>
+<div class="submit-actions"><button id="btn-check-panel" class="btn btn-accent" disabled>Run All 5 Lab Checks</button></div>
+<div id="check-summary" class="check-summary muted" aria-live="polite">Run the checks to evaluate your script, logs, and crontab.</div>
+<div id="check-results" class="check-results"></div>
 <h2>Demonstration</h2>
 <p>Demonstrate your script to your instructor.</p>
-<p>Before calling your instructor over, keep one terminal ready with daily-report.sh, ls -la reports/, tail -n 20 logs/cron.log, and crontab -l tested so your entire demonstration takes under 3 minutes.</p>
-<p>Have your terminal ready to demonstrate the following five items live to your instructor. Each item is worth 1 mark.</p>
-<div class="table-scroll"><table>
+<div class="table-scroll"><table class="marks-right">
 <tr><th>#</th><th>Demo Item</th><th>What You Must Show / Do Live</th><th>Marks</th></tr>
-<tr><td>1</td><td>Directory-Independent Script Execution</td><td>Run cd /tmp, execute daily-report.sh using its full absolute path, and display your script.</td><td>1</td></tr>
-<tr><td>2</td><td>Stdout &amp; Stderr Redirection</td><td>Show your redirected command (&gt;&gt; &quot;.../logs/cron.log&quot; 2&gt;&amp;1) and point out both a normal success message and an error entry in logs/cron.log.</td><td>1</td></tr>
-<tr><td>3</td><td>Proof of Scheduled cron Runs</td><td>Run ls -la &quot;$HOME/activity7/reports&quot; and open one generated report, comparing timestamps against logs/cron.log.</td><td>1</td></tr>
-<tr><td>4</td><td>Planted Failure Diagnosis &amp; Recovery</td><td>Show the section of logs/cron.log showing the incorrect script-path error (e.g., daily-reports.sh: No such file or directory) followed by a recovered successful scheduled run.</td><td>1</td></tr>
-<tr><td>5</td><td>Schedule Cleanup &amp; Daily Cron Expression</td><td>Run crontab -l live in your terminal and show/explain your  daily cron entry.</td><td>1</td></tr>
-<tr><td></td><td></td><td></td><td>5</td></tr>
+<tr><td>1</td><td>Directory-Independent Script Execution</td><td>Run <button class="cmd-chip" data-cmd="cd &quot;$HOME&quot; &amp;&amp; &quot;$HOME/act7/daily-report.sh&quot; &amp;&amp; cd &quot;$HOME/act7&quot;"><code>cd &quot;$HOME&quot; &amp;&amp; &quot;$HOME/act7/daily-report.sh&quot; &amp;&amp; cd &quot;$HOME/act7&quot;</code></button> and display your script.</td><td>1</td></tr>
+<tr><td>2</td><td>Stdout &amp; Stderr Redirection</td><td>Show your redirected command (&gt;&gt; &quot;.../logs/cron.log&quot; 2&gt;&amp;1) and point out both a normal success message and an error entry in logs/cron.log.<div class="chip-row"><button class="cmd-chip" data-cmd="cat &quot;$HOME/act7/logs/cron.log&quot;"><code>cat &quot;$HOME/act7/logs/cron.log&quot;</code></button></div></td><td>1</td></tr>
+<tr><td>3</td><td>Proof of Scheduled cron Runs</td><td>Run <button class="cmd-chip" data-cmd="ls -la &quot;$HOME/act7/reports&quot;"><code>ls -la &quot;$HOME/act7/reports&quot;</code></button> and open one generated report, comparing timestamps against logs/cron.log.</td><td>1</td></tr>
+<tr><td>4</td><td>Planted Failure Diagnosis &amp; Recovery</td><td><button class="cmd-chip" data-cmd="cat &quot;$HOME/act7/logs/cron.log&quot;"><code>cat &quot;$HOME/act7/logs/cron.log&quot;</code></button> showing the incorrect script-path error (e.g., daily-reports.sh: No such file or directory) followed by a recovered successful scheduled run.</td><td>1</td></tr>
+<tr><td>5</td><td>Schedule Cleanup &amp; Daily Cron Expression</td><td>Run <button class="cmd-chip" data-cmd="crontab -l"><code>crontab -l</code></button> live in your terminal and show/explain your daily cron entry.</td><td>1</td></tr>
+<tr><td></td><td>Total</td><td></td><td>5</td></tr>
 </table></div>
 <h2>Submission Requirements</h2>
 <p>Save your work in the editor before downloading your script.</p>

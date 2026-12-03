@@ -4,11 +4,47 @@ import { FitAddon, init as initGhostty, Terminal } from "ghostty-web";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { checkSupport, createKernel, resetDataDisk } from "unkernel/web";
 import { resetActivity8, runActivity8Checks } from "./lab-act8.js";
+import { resetActivity7, runActivity7Checks } from "./lab-act7.js";
 import { runActivity3Checks } from "./lab-act3.js";
 import { runActivity2Checks } from "./lab-act2.js";
 import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
 const DISTRO_URL = "/distros/debian-trixie.erofs";
+const DISK_LOCK_NAME = "cprg217-unkernel-data-disk";
+let diskLock = null;
+
+function acquireDiskLock() {
+  if (typeof navigator === "undefined" || !navigator.locks) {
+    return Promise.resolve({ persistent: true, release: () => {} });
+  }
+  return new Promise((resolve) => {
+    navigator.locks.request(DISK_LOCK_NAME, { ifAvailable: true }, (lock) => {
+      if (!lock) {
+        resolve({ persistent: false, release: () => {} });
+        return;
+      }
+      let releaseFn = null;
+      const held = new Promise((done) => {
+        releaseFn = done;
+      });
+      resolve({
+        persistent: true,
+        release: () => {
+          if (releaseFn) {
+            const fn = releaseFn;
+            releaseFn = null;
+            fn();
+          }
+        },
+      });
+      return held;
+    });
+  });
+}
+
+function isSnapshotMode() {
+  return Boolean(diskLock && !diskLock.persistent);
+}
 
 const statusDot = document.getElementById("status-dot");
 const statusText = document.getElementById("status-text");
@@ -292,7 +328,11 @@ function setControlsEnabled(enabled) {
   if (btnCheck) btnCheck.disabled = !enabled;
   if (btnCheckPanel) btnCheckPanel.disabled = !enabled;
   if (btnResetLab) btnResetLab.disabled = !enabled;
-  btnResetDisk.disabled = !enabled;
+  const snapshot = isSnapshotMode();
+  btnResetDisk.disabled = !enabled || snapshot;
+  btnResetDisk.title = snapshot
+    ? "Another tab owns the persistent disk. Close the other tab and click Restart VM first."
+    : "";
   btnRestart.disabled = !enabled;
 }
 
@@ -360,6 +400,7 @@ async function handleRunChecks() {
   try {
     const runChecks = labId === "act3" ? runActivity3Checks :
       labId === "act2" ? runActivity2Checks :
+      labId === "act7" ? runActivity7Checks :
       labId === "act8" ? runActivity8Checks : runLabChecks;
     const { results } = await runChecks(vm, {
       onProgress: ({ current, total, label }) => {
@@ -375,7 +416,7 @@ async function handleRunChecks() {
     btnCheckPanel.disabled = false;
     if (btnResetLab) btnResetLab.disabled = false;
     btnRestart.disabled = false;
-    btnResetDisk.disabled = false;
+    btnResetDisk.disabled = isSnapshotMode();
   }
 }
 
@@ -414,10 +455,15 @@ async function boot() {
   term.write(bootMsg);
 
   try {
+    if (useWorker && !diskLock?.persistent) {
+      diskLock = await acquireDiskLock();
+    }
+    const diskMode = !useWorker || diskLock?.persistent ? "persistent" : "snapshot";
+
     vm = await createKernel({
       distro: DISTRO_URL,
       worker: useWorker,
-      disks: useWorker ? [{ kind: "data", template: "bundled" }] : undefined,
+      disks: useWorker ? [{ kind: "data", template: "bundled", mode: diskMode }] : undefined,
       onProgress: (p) => {
         setStatus("booting", `Stage: ${p.stage}…`);
       },
@@ -435,8 +481,16 @@ async function boot() {
     await startShell(vm, { initial: true });
 
     const elapsed = Math.round(performance.now() - t0);
-    setStatus("ready", `Ready (${elapsed} ms · ${useWorker ? "Worker" : "Main"})`);
+    const modeLabel = useWorker
+      ? (diskMode === "snapshot" ? "Worker · Snapshot" : "Worker")
+      : "Main";
+    setStatus("ready", `Ready (${elapsed} ms · ${modeLabel})`);
     setControlsEnabled(true);
+    if (useWorker && diskMode === "snapshot") {
+      showBanner(
+        "Another browser tab already owns the saved Linux disk. This tab is running in temporary snapshot mode — changes here will not be saved. Close the other tab and click Restart VM to use your persistent disk."
+      );
+    }
 
     const runningVm = vm;
     runningVm.exited.then(({ code, kind }) => {
@@ -447,7 +501,13 @@ async function boot() {
   } catch (err) {
     console.error(err);
     setStatus("error", "Boot failed");
-    showBanner(`Failed to boot Debian trixie VM:\n${err?.message ?? err}`);
+    btnRestart.disabled = false;
+    btnResetDisk.disabled = isSnapshotMode();
+    const msg = err?.message ?? String(err);
+    const hint = msg.includes("Structure needs cleaning")
+      ? "\n\nYour browser's saved Linux disk is out of sync with the updated lab image. Click 'Factory Reset VM' in the top bar to reinitialize it."
+      : "";
+    showBanner(`Failed to boot Debian trixie VM:\n${msg}${hint}`);
   }
 }
 
@@ -629,6 +689,37 @@ if (guidePane && resizer) {
   resizer.addEventListener("pointercancel", endDrag);
 }
 
+document.querySelectorAll(".copy-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const text = btn.getAttribute("data-copy");
+    if (!text) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.append(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      const prev = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 1500);
+    } catch {
+      btn.textContent = "Copy failed";
+      setTimeout(() => {
+        btn.textContent = "Copy";
+      }, 1500);
+    }
+  });
+});
+
 document.querySelectorAll(".cmd-chip").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (!vm) return;
@@ -649,6 +740,8 @@ btnResetLab?.addEventListener("click", async () => {
     title: "Reset Lab Files?",
     body: labId === "act8"
       ? "This restores the Activity 8 starter script, checker, config, and input files. Changes to those files will be lost. Other files, including generated reports and logs, remain in place."
+      : labId === "act7"
+      ? "This restores ~/act7/daily-report.sh and ~/act7/data/servers.txt to the starter files, clears ~/act7/reports/ and ~/act7/logs/, and clears your user crontab.\n\nWarning: Any edits to daily-report.sh, generated reports, cron.log, and crontab entries will be permanently lost."
       : "This will overwrite ~/act1/file_detective.py and restore ~/act1/evidence/ back to the original starter files.\n\n" +
       "Warning: Any edits you made to file_detective.py or files inside ~/act1/evidence/ will be permanently lost. Other files outside ~/act1 (such as ~/.bashrc or editor configs) will not be affected.",
     confirmLabel: "Reset Lab Files",
@@ -659,6 +752,8 @@ btnResetLab?.addEventListener("click", async () => {
   try {
     if (labId === "act8") {
       await resetActivity8(vm);
+    } else if (labId === "act7") {
+      await resetActivity7(vm);
     } else {
       await provisionLabFiles(vm, { force: true });
     }
@@ -678,6 +773,12 @@ btnRestart.addEventListener("click", () => {
 });
 
 btnResetDisk.addEventListener("click", async () => {
+  if (isSnapshotMode()) {
+    showBanner(
+      "Cannot factory reset the shared disk while another tab owns it. Close the other lab tab and click Restart VM first."
+    );
+    return;
+  }
   const ok = await askConfirm({
     title: "Factory Reset VM?",
     body:
