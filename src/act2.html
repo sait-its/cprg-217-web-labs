@@ -15,7 +15,7 @@
 <h2>Equipment and Materials</h2>
 <ul>
 <li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
-<li>Your Linux home directory ($HOME) as your working space</li>
+<li><code>$HOME/act2</code> as your working space.</li>
 </ul>
 <h2>Scenario</h2>
 <p>You have just been assigned your fourth IT project this month, and once again you find yourself typing the same mkdir commands and copying the same starter notes, except last time you forgot the output folder and accidentally created two folders named Campus and Network because you forgot to quote a space.</p>
@@ -63,7 +63,7 @@
 <h2>Part 1 – Build the Script with Fixed Values</h2>
 <p>Starting with fixed (hard-coded) values lets you verify that your folder creation and loop logic work before adding command-line arguments.</p>
 <h3>Step 1</h3>
-<p>Create a new file in your working folder inside $HOME named create-workspace.sh and copy in this scaffold:</p>
+<p>The executable scaffold is already in <code>~/act2/create-workspace.sh</code>. Open it in your editor and inspect the following structure:</p>
 <pre class="code-block">#!/usr/bin/env bash
 # Check the number of arguments
 # Store the project name and destination
@@ -73,7 +73,7 @@
 # Generate README.txt
 # Display the result</pre>
 <h3>Step 2</h3>
-<p>Make the script executable:</p>
+<p>The scaffold is already executable. If needed, make it executable with:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="chmod +x create-workspace.sh"><code>chmod +x create-workspace.sh</code></button></div>
 <h3>Step 3</h3>
 <p>Using fixed values for now:</p>

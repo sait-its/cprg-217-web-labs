@@ -26,7 +26,7 @@
 <p>The full lscpu output contains more detail than you need right now. Use a pipeline (|) with grep to display only the CPU model line:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="lscpu | grep &quot;Model name&quot;"><code>lscpu | grep &quot;Model name&quot;</code></button></div>
 <p>The browser VM may report a dash for the model name. If it does, record “model unavailable” and the architecture shown by lscpu. Example from a different VM:</p>
-<pre class="code-block">Model name:            Intel(R) Core(TM) Ultra7-265U CPU @ 2.10GHz</pre>
+<pre class="code-block">Model name:          Cortex-A76</pre>
 <h3>Step 3</h3>
 <p>Count how many CPU cores (logical processors) are available by querying the virtual file /proc/cpuinfo. Each logical processor starts with a processor line—use grep -c to count matching lines:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="grep -c &quot;^processor&quot; /proc/cpuinfo"><code>grep -c &quot;^processor&quot; /proc/cpuinfo</code></button></div>
@@ -41,18 +41,18 @@
 <div class="chip-row"><button class="cmd-chip" data-cmd="free -h"><code>free -h</code></button></div>
 <p>Example output:</p>
 <pre class="code-block">               total        used        free      shared  buff/cache   available
-Mem:            46Gi       2.3Gi        13Gi       131Mi        31Gi        43Gi
+Mem:           2.0Gi        23Mi       1.9Gi       1.6Mi        12Mi       1.9Gi
 Swap:             0B          0B          0B</pre>
 <h3>Step 2</h3>
 <p>Filter the output with grep to isolate only the Mem: row:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="free -h | grep &quot;Mem:&quot;"><code>free -h | grep &quot;Mem:&quot;</code></button></div>
 <p>Example output:</p>
-<pre class="code-block">Mem:            46Gi       2.3Gi        13Gi       131Mi        31Gi        43Gi</pre>
+<pre class="code-block">Mem:           2.0Gi        23Mi       1.9Gi       1.6Mi        12Mi       1.9Gi</pre>
 <h3>Step 3 (Optional)</h3>
 <p>For extra pipeline practice, extract specific columns from free -m (megabytes) and format them into a clean summary sentence using awk:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="free -m | awk &#x27;/Mem:/{print &quot;Total Memory:&quot;, $2 &quot; MB, Used:&quot;, $3 &quot; MB, Free:&quot;, $4 &quot; MB&quot;}&#x27;"><code>free -m | awk &#x27;/Mem:/{print &quot;Total Memory:&quot;, $2 &quot; MB, Used:&quot;, $3 &quot; MB, Free:&quot;, $4 &quot; MB&quot;}&#x27;</code></button></div>
 <p>Example output:</p>
-<pre class="code-block">Total Memory: 47137 MB, Used: 2329 MB, Free: 13474 MB</pre>
+<pre class="code-block">Total Memory: 2006 MB, Used: 24 MB, Free: 1985 MB</pre>
 <p>(If you are new to awk, feel free to treat this step as a preview of what pipelines can do and continue on.)</p>
 <p class="callout">Checkpoint: Confirm you can read your VM&#x27;s total, used, and available RAM from the free output.</p>
 </section>
@@ -64,26 +64,24 @@ Swap:             0B          0B          0B</pre>
 <p>Display disk usage for all mounted filesystems in human-readable units: df -h</p>
 <p>Example output:</p>
 <pre class="code-block">Filesystem      Size  Used Avail Use% Mounted on
-tmpfs           783M  1.2M  781M   1% /run
-/dev/sda1        28G  4.2G   24G  15% /
-tmpfs           2.0G     0  2.0G   0% /dev/shm
-tmpfs           2.0G     0  2.0G   0% /tmp
-/dev/sda13      989M  150M  773M  17% /boot
-/dev/sda15      105M  6.3M   99M   7% /boot/efi
-none            1.0M     0  1.0M   0% /run/credentials/getty@tty1.service
-......
-tmpfs           391M  8.0K  391M   1% /run/user/1000
-none            1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyS0.service</pre>
+rootfs         1003M  1.6M 1001M   1% /run/kw-lower
+devtmpfs       1003M     0 1003M   0% /dev
+tmpfs          1004M  8.0K 1004M   1% /run
+/dev/wdb        4.0G   96K  3.9G   1% /data
+/dev/wda        271M  271M     0 100% /run/kw-lower/kw/distro
+overlay         4.0G   96K  3.9G   1% /
+tmpfs          1004M     0 1004M   0% /tmp
+tmpfs          1004M     0 1004M   0% /dev/shm</pre>
 <h3>Step 2</h3>
 <p>Filter the df -h output to show only the root (/) filesystem by matching lines ending with /:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="df -h | grep &quot;/$&quot;"><code>df -h | grep &quot;/$&quot;</code></button></div>
 <p>Example output:</p>
-<pre class="code-block">/dev/sda1        28G  4.2G   24G  15% /</pre>
+<pre class="code-block">overlay         4.0G   96K  3.9G   1% /</pre>
 <h3>Step 3</h3>
 <p>To find which physical/device filesystem has the highest percentage used, chain grep, sort, and head together:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="df -h | grep &#x27;^/dev/&#x27; | sort -k5 -nr | head -n 1"><code>df -h | grep &#x27;^/dev/&#x27; | sort -k5 -nr | head -n 1</code></button></div>
 <p>Example output:</p>
-<pre class="code-block">/dev/sda13      989M  218M  704M  24% /boot</pre>
+<pre class="code-block">/dev/wda        271M  271M     0 100% /run/kw-lower/kw/distro</pre>
 <p>How this pipeline works:</p>
 <ul>
 <li>grep &#x27;^/dev/&#x27; keeps only real device paths (filtering out virtual filesystems like tmpfs).</li>
