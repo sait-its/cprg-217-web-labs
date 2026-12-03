@@ -4,6 +4,7 @@ import { FitAddon, init as initGhostty, Terminal } from "ghostty-web";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { checkSupport, createKernel, resetDataDisk } from "unkernel/web";
 import { resetActivity8, runActivity8Checks } from "./lab-act8.js";
+import { runActivity3Checks } from "./lab-act3.js";
 import { runActivity2Checks } from "./lab-act2.js";
 import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
@@ -357,7 +358,8 @@ async function handleRunChecks() {
   checkResults.innerHTML = "";
 
   try {
-    const runChecks = labId === "act2" ? runActivity2Checks :
+    const runChecks = labId === "act3" ? runActivity3Checks :
+      labId === "act2" ? runActivity2Checks :
       labId === "act8" ? runActivity8Checks : runLabChecks;
     const { results } = await runChecks(vm, {
       onProgress: ({ current, total, label }) => {

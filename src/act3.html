@@ -13,6 +13,7 @@
 <h2>Equipment and Materials</h2>
 <ul>
 <li>The terminal opens a Debian Linux VM in your browser. Work as student inside your home directory.</li>
+<li><code>$HOME/act3</code> as your working space.</li>
 </ul>
 <h2>Scenario</h2>
 <p>The infrastructure team just handed you access to a headless Linux virtual machine and asked for a quick baseline audit before deploying a new internal service: What CPU is it running? How many cores and how much RAM does it have? How full is the root disk? Who has local accounts on the box?</p>
@@ -25,7 +26,7 @@
 <h3>Step 2</h3>
 <p>The full lscpu output contains more detail than you need right now. Use a pipeline (|) with grep to display only the CPU model line:</p>
 <div class="chip-row"><button class="cmd-chip" data-cmd="lscpu | grep &quot;Model name&quot;"><code>lscpu | grep &quot;Model name&quot;</code></button></div>
-<p>The browser VM may report a dash for the model name. If it does, record “model unavailable” and the architecture shown by lscpu. Example from a different VM:</p>
+<p>The browser VM may report a dash for the model name. If it does, record “model unavailable” and the architecture shown by lscpu. Example output from the browser VM:</p>
 <pre class="code-block">Model name:          Cortex-A76</pre>
 <h3>Step 3</h3>
 <p>Count how many CPU cores (logical processors) are available by querying the virtual file /proc/cpuinfo. Each logical processor starts with a processor line—use grep -c to count matching lines:</p>
@@ -113,16 +114,30 @@ student:x:1000:1000:Student User:/home/student:/bin/bash</pre>
 <p class="callout">Checkpoint: Confirm you can list usernames and group names cleanly and report the total number of accounts on your VM.</p>
 </section>
 <section class="tab-panel" id="panel-submit">
+<h2>Automated Lab Checks</h2>
+<p>Save your script as <code>~/act3/linux-sys-info.sh</code> before running the checks.</p>
+<div class="submit-actions"><button id="btn-check-panel" class="btn btn-accent" disabled>Run All 5 Lab Checks</button></div>
+<div id="check-summary" class="check-summary muted" aria-live="polite">Run the checks to evaluate your script.</div>
+<div id="check-results" class="check-results"></div>
 <h2>Submission Requirements</h2>
-<p>Demonstrate the following tasks to your instructor using a single-line command (one-liner) for each item:</p>
+<p>The starter <code>~/act3/linux-sys-info.sh</code> contains the shebang.</p>
+<ul>
+<li>Begin with <code>#!/usr/bin/env bash</code>.</li>
+<li>Use exactly one single-line command or pipeline per task. Comments beginning with <code>#</code> are allowed.</li>
+<li>Running the script must produce exactly five lines of output, one per task. Do not add headers, extra output, or interactive prompts.</li>
+<li>Do not hardcode your username or VM-specific values. Refer to the current user dynamically.</li>
+</ul>
+<p>Add five single-line commands to <code>~/act3/linux-sys-info.sh</code> in the exact order below:</p>
 <ol>
-<li>Display the VM&#x27;s CPU Byte Order.</li>
-<li>Display only the Swap row from the VM&#x27;s memory usage summary.</li>
-<li>Identify the physical device filesystem with the lowest disk usage percentage.</li>
-<li>Display the current user’s entry in /etc/passwd.</li>
-<li>Extract and display only the current user’s User ID (UID), the 3rd field separated by colon (:) in /etc/passwd, by piping the previous output into cut.</li>
+<li>Display the CPU Byte Order using <code>lscpu</code>.</li>
+<li>Display only the Swap row from <code>free -h</code>.</li>
+<li>Display the <code>/dev/</code> filesystem with the lowest disk usage percentage using <code>df -h</code>.</li>
+<li>Display the current user's entry in <code>/etc/passwd</code>.</li>
+<li>Pipe the current user's passwd entry into <code>cut</code> and display only its third field, the UID.</li>
 </ol>
-<p>Save all five one-line commands into a text file named <code>act3_cmds.txt</code>. Submit your completed <code>act3_cmds.txt</code> to D2L before the due date.</p>
+<p>Demonstrate the script to your instructor and submit it to D2L before the due date. Save your script before downloading it.</p>
+<button class="btn btn-accent" id="download-script" disabled>Download linux-sys-info.sh</button>
+<p role="status" id="download-status"></p>
 <p>While collaborating and helping each other learn is encouraged, never share your code with other students. If you use AI assistance, use it only to clarify concepts or troubleshoot specific problems. Test every suggestion and make sure you fully understand the resulting implementation.</p>
 <h2>References</h2>
 <ul>
