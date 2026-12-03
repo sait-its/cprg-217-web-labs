@@ -81,7 +81,7 @@ flowchart LR
 - `src/main.js` ensures the activity folder exists, starts `/usr/sbin/cron` as `root` for Activity 7, and spawns a student Bash login session via `vm.spawn()` connected to the web terminal's PTY, opening the selected activity folder and listing its files.
 
 ### 6. `ghostty-web` Terminal & Vite Configuration
-- Uses `ghostty-web` (`0.4.0`) for Ghostty's WASM VT100/xterm parser with an xterm.js-compatible API (`Terminal`, `FitAddon`, `options.fontSize`).
+- Uses `ghostty-web` (`0.4.0-next.25.g835eb27`, built from `main` commit `835eb2749f` via npm's `next` dist-tag) for Ghostty's WASM VT100/xterm parser with an xterm.js-compatible API (`Terminal`, `FitAddon`, `options.fontSize`).
 - On **Restart VM**, `src/main.js` explicitly leaves the alternate screen buffer and clears scrollback before disposing the terminal instance so freed `ghostty-vt.wasm` heap cells never bleed prior `vim` text into a new session.
 - Both `unkernel` and `ghostty-web` are listed in `vite.config.js` → `optimizeDeps.exclude` so Vite preserves `import.meta.url` resolution for `unkernel.wasm` and `ghostty-vt.wasm`.
 - Vite dev/preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so `SharedArrayBuffer` and Web Worker mode are enabled.
