@@ -96,26 +96,28 @@ results.append({
 rc, out, err = run_cli(["missing_folder", "hash"])
 combined = (out + "\\n" + err).strip()
 has_tb = "Traceback (most recent call last):" in combined
+expected = "Folder does not exist"
+passed = rc != 0 and not has_tb and expected in combined
 results.append({
     "id": "part2_missing",
     "title": "Part 2a: Clean error for nonexistent folder",
-    "passed": rc != 0 and not has_tb and len(combined) > 0,
-    "detail": f"exit={rc}: {combined.splitlines()[0] if combined else '(no message)'}"
-              if (rc != 0 and not has_tb and combined)
-              else f"Expected nonzero exit without traceback. Got exit={rc}, traceback={has_tb}\\n{combined}",
+    "passed": passed,
+    "detail": f"exit={rc}; found: {expected}" if passed
+              else f"Expected nonzero exit without traceback and the exact text '{expected}'. Got exit={rc}, traceback={has_tb}\\n{combined}",
 })
 
 # 2b. File instead of folder validation
 rc, out, err = run_cli(["evidence/settings.json", "hash"])
 combined = (out + "\\n" + err).strip()
 has_tb = "Traceback (most recent call last):" in combined
+expected = "Expected a folder, but received a file"
+passed = rc != 0 and not has_tb and expected in combined
 results.append({
     "id": "part2_file",
     "title": "Part 2b: Clean error when given a file path",
-    "passed": rc != 0 and not has_tb and len(combined) > 0,
-    "detail": f"exit={rc}: {combined.splitlines()[0] if combined else '(no message)'}"
-              if (rc != 0 and not has_tb and combined)
-              else f"Expected nonzero exit without traceback. Got exit={rc}, traceback={has_tb}\\n{combined}",
+    "passed": passed,
+    "detail": f"exit={rc}; found: {expected}" if passed
+              else f"Expected nonzero exit without traceback and the exact text '{expected}'. Got exit={rc}, traceback={has_tb}\\n{combined}",
 })
 
 # 3. Duplicate detection (--dedupe)
