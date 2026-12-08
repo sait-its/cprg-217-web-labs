@@ -13,7 +13,7 @@
   "dependencies": {
     "@noble/hashes": "^2.5.0",
     "ghostty-web": "0.4.0-next.25.g835eb27",
-    "unkernel": "v0.3.0-261207-8a09fc1",
+    "unkernel": "v0.3.0-261208-e33fa0c",
     "vite": "^8.4.1"
   }
 }
