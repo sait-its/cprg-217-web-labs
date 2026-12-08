@@ -1,31 +1,44 @@
 #!/bin/sh
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-mkdir -p /dev/pts /dev/shm /run /tmp
-mountpoint -q /dev/pts || mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts 2>/dev/null || true
-mountpoint -q /dev/shm || mount -t tmpfs -o mode=1777 tmpfs /dev/shm 2>/dev/null || true
+if [ -x /usr/lib/kw/rc ]; then
+  /usr/lib/kw/rc
+else
+  mkdir -p /dev/pts /dev/shm /run /tmp
+  mountpoint -q /dev/pts || mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts 2>/dev/null || true
+  mountpoint -q /dev/shm || mount -t tmpfs -o mode=1777 tmpfs /dev/shm 2>/dev/null || true
+fi
 
 hostname unkernel-lab 2>/dev/null || true
 
 # Expose realistic ARM Vendor ID (0x41) and Model name (0xd0b = Cortex-A76) for lscpu
 if [ -r /proc/cpuinfo ]; then
-  sed -e 's/^CPU implementer.*/CPU implementer	: 0x41/'       -e 's/^CPU part.*/CPU part	: 0xd0b/'       /proc/cpuinfo > /run/cpuinfo 2>/dev/null &&     mount --bind /run/cpuinfo /proc/cpuinfo 2>/dev/null || true
+  sed -e 's/^CPU implementer.*/CPU implementer	: 0x41/' \
+      -e 's/^CPU part.*/CPU part	: 0xd0b/' \
+      /proc/cpuinfo > /run/cpuinfo 2>/dev/null && \
+    mount --bind /run/cpuinfo /proc/cpuinfo 2>/dev/null || true
 fi
 
-# Start unkernel's vsock tty/exec daemon so vm.exec() and vm.spawn() work
-if [ -x /usr/bin/kwbox ]; then
-  /usr/bin/kwbox tty serve >/dev/null 2>&1 &
-fi
+# Run unkernel's vsock tty/exec daemon without spawning an unused console shell on hvc0.
+action=""
+trap 'action=poweroff' USR1
+trap 'action=reboot' USR2
 
-# Interactive login shell on the console
-export HOME=/home/student
-export USER=student
-export SHELL=/bin/bash
-export TERM="${TERM:-xterm-256color}"
-cd /home/student
-
-while true; do
-  su -s /bin/bash - student
-  echo ""
-  echo "[session ended — restarting shell]"
+while [ -z "$action" ]; do
+  if [ -x /usr/bin/kwbox ]; then
+    /usr/bin/kwbox tty serve </dev/null >/dev/null 2>&1 &
+    wait $! || true
+  else
+    sleep 1 &
+    wait $! || true
+  fi
+  [ -z "$action" ] && sleep 0.2
 done
+
+trap '' USR1 USR2
+kill -TERM -1 2>/dev/null || true
+sleep 0.2
+kill -KILL -1 2>/dev/null || true
+wait 2>/dev/null || true
+[ -x /usr/lib/kw/shutdown ] && /usr/lib/kw/shutdown 2>/dev/null || true
+exec /run/kw-lower/bin/busybox "$action" -f

@@ -17,6 +17,7 @@ import { runActivity2Checks } from "./lab-act2.js";
 import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
 const DISTRO_URL = "/distros/debian-trixie.erofs";
+const MEMORY_MIB = 384;
 const DISK_LOCK_NAME = "cprg217-unkernel-data-disk";
 let diskLock = null;
 
@@ -213,7 +214,7 @@ const THEME_STORAGE_KEY = "unkernel-lab-theme";
 const initialTheme = localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark";
 const terminalHost = document.getElementById("terminal");
 
-await initGhostty();
+const ghosttyReady = initGhostty();
 
 let vm = null;
 let shell = null;
@@ -340,7 +341,7 @@ async function startShell(kernel, { initial = false } = {}) {
       showBanner(`Terminal connection failed: ${error?.message ?? error}`);
     }
   });
-  if (initial) await pty.write(`cd ~/${folder} && ls -la\n`);
+  if (initial) await pty.write(`mkdir -p ~/${folder} && cd ~/${folder} && ls -la\n`);
 }
 
 function applyTheme(theme) {
@@ -490,6 +491,34 @@ async function handleRunChecks() {
   }
 }
 
+async function syncKernel(kernel, timeoutMs = 2000) {
+  if (!kernel || isSnapshotMode()) return;
+  try {
+    await Promise.race([
+      kernel.sync(),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+    ]);
+  } catch {
+    // ignore sync errors during shutdown/backgrounding
+  }
+}
+
+async function stopKernel(kernel, { sync = true } = {}) {
+  if (!kernel) return;
+  if (sync) await syncKernel(kernel);
+  try {
+    await kernel.stop();
+  } catch {
+    // ignore stop errors
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && vm && !isSnapshotMode()) {
+    vm.sync().catch(() => {});
+  }
+});
+
 async function boot() {
   hideBanner();
   setControlsEnabled(false);
@@ -498,18 +527,27 @@ async function boot() {
     const oldVm = vm;
     vm = null;
     shell = null;
-    try {
-      await oldVm.stop();
-    } catch {
-      // ignore stop errors
-    }
+    await stopKernel(oldVm, { sync: true });
   }
 
-  mountTerminal();
+  const t0 = performance.now();
+  const useWorker = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated;
   setStatus("booting", "Checking browser support…");
 
-  const support = await checkSupport();
+  const bootMsg = "\x1b[90m[lab] Loading unkernel.wasm + Debian trixie image…\x1b[0m\r\n";
+  const termReady = ghosttyReady.then(() => {
+    mountTerminal();
+    term.write(bootMsg);
+  });
+
+  const [support, acquiredLock] = await Promise.all([
+    checkSupport(),
+    useWorker && !diskLock?.persistent ? acquireDiskLock() : Promise.resolve(diskLock),
+  ]);
+  diskLock = acquiredLock;
+
   if (!support.ok) {
+    await termReady.catch(() => {});
     setStatus("error", "Unsupported browser");
     showBanner(
       "Your browser is missing required WebAssembly features (such as JSPI):\n" +
@@ -518,16 +556,9 @@ async function boot() {
     return;
   }
 
-  const t0 = performance.now();
-  const useWorker = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated;
   setStatus("booting", `Booting Debian trixie (${useWorker ? "worker" : "main"})…`);
-  const bootMsg = "\x1b[90m[lab] Loading unkernel.wasm + Debian trixie image…\x1b[0m\r\n";
-  term.write(bootMsg);
 
   try {
-    if (useWorker && !diskLock?.persistent) {
-      diskLock = await acquireDiskLock();
-    }
     const diskMode = !useWorker || diskLock?.persistent ? "persistent" : "snapshot";
     const diskBackend = useWorker && diskMode === "persistent"
       ? await resolveDiskBackend()
@@ -536,25 +567,30 @@ async function boot() {
       ? [{ kind: "data", template: "bundled", mode: "persistent", backend: diskBackend }]
       : undefined;
 
-    vm = await createKernel({
-      distro: DISTRO_URL,
-      worker: useWorker,
-      disks,
-      onProgress: (p) => {
-        setStatus("booting", `Stage: ${p.stage}…`);
-      },
-    });
+    const [kernel] = await Promise.all([
+      createKernel({
+        distro: DISTRO_URL,
+        worker: useWorker,
+        memoryMiB: MEMORY_MIB,
+        disks,
+        onProgress: (p) => {
+          setStatus("booting", `Stage: ${p.stage}…`);
+        },
+      }),
+      termReady,
+    ]);
+    vm = kernel;
 
     setStatus("booting", "Waiting for Linux shell…");
-    if (labId !== "act1") {
-      const setup = await vm.exec("mkdir", ["-p", "/home/student/" + folder], { user: "student" });
-      if (setup.exitCode !== 0) throw new Error(setup.stderr || "Could not open the lab folder");
-    }
+    const startupTasks = [startShell(vm, { initial: true })];
     if (labId === "act7") {
-      const daemon = await vm.exec("/usr/sbin/cron", [], { user: "root" });
-      if (daemon.exitCode !== 0) throw new Error(daemon.stderr || "Could not start cron");
+      startupTasks.push(
+        vm.exec("/usr/sbin/cron", [], { user: "root" }).then((daemon) => {
+          if (daemon.exitCode !== 0) throw new Error(daemon.stderr || "Could not start cron");
+        })
+      );
     }
-    await startShell(vm, { initial: true });
+    await Promise.all(startupTasks);
 
     const elapsed = Math.round(performance.now() - t0);
     const modeLabel = useWorker
@@ -871,11 +907,7 @@ btnResetDisk.addEventListener("click", async () => {
     const oldVm = vm;
     vm = null;
     shell = null;
-    try {
-      await oldVm.stop();
-    } catch {
-      // ignore
-    }
+    await stopKernel(oldVm, { sync: false });
   }
   setStatus("booting", "Factory resetting VM disk…");
   const resetResults = await Promise.allSettled([
