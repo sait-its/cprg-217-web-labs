@@ -100,17 +100,21 @@ RUN printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' > /rootfs/home/student/.bash_prof
 COPY scripts/kw-init /rootfs/usr/local/sbin/kw-init
 RUN chmod +x /rootfs/usr/local/sbin/kw-init
 
-# 7. Pack into a Zstd-compressed EROFS image labelled "kwroot" and stamp unkernel's KWDISTRO prefetch header
+# 7. Pack into a tier-ordered, Zstd-compressed EROFS image labelled "kwroot" and stamp KWDISTRO prefetch + background warm-set header
+COPY scripts/make-ordered-tar.py /tmp/make-ordered-tar.py
 COPY scripts/stamp-distro-header.py /tmp/stamp-distro-header.py
 RUN IMAGE_ID="$(tr -d '\r\n' < /rootfs/usr/lib/kw-image)" && \
     OUT_IMG="/out/debian-${IMAGE_ID}.erofs" && \
     mkdir -p /out && \
-    mkfs.erofs -zzstd,level=15 -C131072 -Efragments,dedupe -L kwroot "$OUT_IMG" /rootfs && \
+    python3 /tmp/make-ordered-tar.py /rootfs /tmp/rootfs-ordered.tar && \
+    mkfs.erofs --tar=f --sort=none -zzstd,level=15 -C131072 -Efragments,dedupe -L kwroot "$OUT_IMG" /tmp/rootfs-ordered.tar && \
+    rm -f /tmp/rootfs-ordered.tar && \
     fsck.erofs "$OUT_IMG" && \
     python3 /tmp/stamp-distro-header.py "$OUT_IMG" \
       --distro "$(tr -d '\r\n' < /rootfs/usr/lib/kw-distro)" \
       --image-id "$IMAGE_ID" \
-      --prefetch-mib 4
+      --prefetch-mib 4 \
+      --background-mib 40
 
 # Build the static site with the generated root filesystem included.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS web-build

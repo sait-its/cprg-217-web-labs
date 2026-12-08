@@ -16,7 +16,7 @@ try {
   fs.closeSync(fd);
 }
 const header = readDistroHeader(new Uint8Array(head), stat.size);
-if (!header || header.distro !== "debiantrixie" || header.image !== imageId || header.size !== stat.size || header.prefetch <= 0) {
+if (!header || header.distro !== "debiantrixie" || header.image !== imageId || header.size !== stat.size || header.prefetch <= 0 || header.background <= header.prefetch) {
   throw new Error(`Invalid or missing KWDISTRO header: ${JSON.stringify(header)}`);
 }
 console.log("KWDISTRO header:", header);
