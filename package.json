@@ -11,9 +11,9 @@
     "test:image": "node scripts/test-image.mjs"
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0",
+    "@noble/hashes": "^2.5.0",
     "ghostty-web": "0.4.0-next.25.g835eb27",
-    "unkernel": "v0.3.0-261202-b033dc7",
+    "unkernel": "v0.3.0-261207-8a09fc1",
     "vite": "^8.4.1"
   }
 }
