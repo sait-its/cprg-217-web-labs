@@ -70,8 +70,8 @@ RUN printf 'student:x:1000:1000:Student:/home/student:/bin/bash\n' >> /rootfs/et
     mkdir -p /rootfs/home/student /rootfs/usr/lib /rootfs/usr/local/sbin /rootfs/data /rootfs/dev/pts /rootfs/dev/shm /rootfs/run /rootfs/tmp
 
 # 4. Mark distro identity for unkernel's initramfs overlay
-RUN printf 'debiantrixie\n' > /rootfs/usr/lib/kw-distro && \
-    printf 'trixie-lab-15\n' > /rootfs/usr/lib/kw-image
+COPY scripts/image-version /rootfs/usr/lib/kw-image
+RUN printf 'debiantrixie\n' > /rootfs/usr/lib/kw-distro
 
 # 5. Bake official CPRG217 lab files (read-only templates in /usr/share/cprg217 + student workspaces)
 COPY scripts/act1 /rootfs/usr/share/cprg217/act1
@@ -102,12 +102,14 @@ RUN chmod +x /rootfs/usr/local/sbin/kw-init
 
 # 7. Pack into a Zstd-compressed EROFS image labelled "kwroot" and stamp unkernel's KWDISTRO prefetch header
 COPY scripts/stamp-distro-header.py /tmp/stamp-distro-header.py
-RUN mkdir -p /out && \
-    mkfs.erofs -zzstd,level=15 -C131072 -Efragments,dedupe -L kwroot /out/debian-trixie.erofs /rootfs && \
-    fsck.erofs /out/debian-trixie.erofs && \
-    python3 /tmp/stamp-distro-header.py /out/debian-trixie.erofs \
-      --distro "$(cat /rootfs/usr/lib/kw-distro)" \
-      --image-id "$(cat /rootfs/usr/lib/kw-image)" \
+RUN IMAGE_ID="$(tr -d '\r\n' < /rootfs/usr/lib/kw-image)" && \
+    OUT_IMG="/out/debian-${IMAGE_ID}.erofs" && \
+    mkdir -p /out && \
+    mkfs.erofs -zzstd,level=15 -C131072 -Efragments,dedupe -L kwroot "$OUT_IMG" /rootfs && \
+    fsck.erofs "$OUT_IMG" && \
+    python3 /tmp/stamp-distro-header.py "$OUT_IMG" \
+      --distro "$(tr -d '\r\n' < /rootfs/usr/lib/kw-distro)" \
+      --image-id "$IMAGE_ID" \
       --prefetch-mib 4
 
 # Build the static site with the generated root filesystem included.
@@ -118,8 +120,10 @@ RUN npm ci
 COPY index.html vite.config.js ./
 COPY src ./src
 COPY public ./public
-COPY --from=packer /out/debian-trixie.erofs ./public/distros/debian-trixie.erofs
-RUN npm run build
+COPY scripts/image-version ./scripts/image-version
+COPY --from=packer /out/ ./public/distros/
+RUN npm run build && \
+    rm -f dist/assets/kwvk-naga-*.wasm dist/assets/virgl-*.wasm dist/assets/virgl-*.mjs
 
 FROM nginx:alpine AS web
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf

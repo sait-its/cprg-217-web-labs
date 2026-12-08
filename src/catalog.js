@@ -13,11 +13,11 @@ fetch("/server-name.txt", { cache: "no-store" })
   .catch(() => {});
 
 const labs = [
-  { id: "act1", title: "Python File Processing", description: "Inspect files and identify duplicate evidence using Python and MD5 hashes.", file: "file_detective.py" },
-  { id: "act2", title: "Project Workspace Builder", description: "Write and test a Bash script that creates project folders and protects existing work.", file: "create-workspace.sh" },
-  { id: "act3", title: "Linux System Information Collector", description: "Use shell scripts to inspect CPU, memory, disk usage and local accounts.", file: "linux-sys-info.sh" },
-  { id: "act7", title: "Scheduled System Reporting", description: "Schedule a Bash report with cron and diagnose failures using its logs.", file: "daily-report.sh" },
-  { id: "act8", title: "Broken Automation Rescue", description: "Repair a Python reporting script and verify five fixes with the supplied checker.", file: "report_runner.py" },
+  { id: "act1", title: "Python File Processing", description: "Inspect files and identify duplicate evidence using Python and MD5 hashes.", file: "file_detective.py", hasCheck: true, hasReset: true },
+  { id: "act2", title: "Project Workspace Builder", description: "Write and test a Bash script that creates project folders and protects existing work.", file: "create-workspace.sh", hasCheck: true, hasReset: false },
+  { id: "act3", title: "Linux System Information Collector", description: "Use shell scripts to inspect CPU, memory, disk usage and local accounts.", file: "linux-sys-info.sh", hasCheck: true, hasReset: false },
+  { id: "act7", title: "Scheduled System Reporting", description: "Schedule a Bash report with cron and diagnose failures using its logs.", file: "daily-report.sh", hasCheck: true, hasReset: true },
+  { id: "act8", title: "Broken Automation Rescue", description: "Repair a Python reporting script and verify five fixes with the supplied checker.", file: "report_runner.py", hasCheck: true, hasReset: true },
 ];
 
 const selected = labs.find(lab => lab.id === new URLSearchParams(location.search).get("lab"));
@@ -40,7 +40,7 @@ if (selected) {
     button.className = panel.classList.contains("active") ? "tab active" : "tab";
     button.dataset.tab = id;
     button.textContent = id === "overview" ? "Overview" : id === "submit" ?
-      (["act1", "act2", "act3", "act7", "act8"].includes(selected.id) ? "Check & Submit" : "Submission") : "Part " + id.slice(4);
+      (selected.hasCheck ? "Check & Submit" : "Submission") : "Part " + id.slice(4);
     tabs.append(button);
   }
   const toolbar = document.querySelector(".terminal-quick");
@@ -57,10 +57,10 @@ if (selected) {
     button.textContent = label;
     toolbar.insertBefore(button, toolbar.querySelector(".toolbar-sep"));
   }
-  if (!["act1", "act2", "act3", "act7", "act8"].includes(selected.id)) {
+  if (!selected.hasCheck) {
     document.getElementById("btn-check").remove();
   }
-  if (!["act1", "act7", "act8"].includes(selected.id)) {
+  if (!selected.hasReset) {
     document.getElementById("btn-reset-lab").remove();
   }
   document.body.dataset.lab = selected.id;

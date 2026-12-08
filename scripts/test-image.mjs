@@ -4,7 +4,8 @@ import fs from "node:fs";
 import { createKernel, readDistroHeader } from "unkernel/node";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const distroPath = path.resolve(__dirname, "../public/distros/debian-trixie.erofs");
+const imageId = fs.readFileSync(path.resolve(__dirname, "image-version"), "utf8").trim();
+const distroPath = path.resolve(__dirname, `../public/distros/debian-${imageId}.erofs`);
 
 const stat = fs.statSync(distroPath);
 const head = Buffer.alloc(136);
@@ -15,13 +16,13 @@ try {
   fs.closeSync(fd);
 }
 const header = readDistroHeader(new Uint8Array(head), stat.size);
-if (!header || header.distro !== "debiantrixie" || header.size !== stat.size || header.prefetch <= 0) {
+if (!header || header.distro !== "debiantrixie" || header.image !== imageId || header.size !== stat.size || header.prefetch <= 0) {
   throw new Error(`Invalid or missing KWDISTRO header: ${JSON.stringify(header)}`);
 }
 console.log("KWDISTRO header:", header);
 console.log("Booting", distroPath);
 const t0 = Date.now();
-const vm = await createKernel({ distro: distroPath, memoryMiB: 384 });
+const vm = await createKernel({ distro: distroPath, memoryMiB: 512 });
 
 try {
   const res = await vm.exec("/bin/bash", [

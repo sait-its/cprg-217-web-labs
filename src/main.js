@@ -16,8 +16,10 @@ import { runActivity3Checks } from "./lab-act3.js";
 import { runActivity2Checks } from "./lab-act2.js";
 import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
-const DISTRO_URL = "/distros/debian-trixie.erofs";
-const MEMORY_MIB = 384;
+import imageVersion from "../scripts/image-version?raw";
+
+const DISTRO_URL = `/distros/debian-${imageVersion.trim()}.erofs`;
+const MEMORY_MIB = 512;
 const DISK_LOCK_NAME = "cprg217-unkernel-data-disk";
 let diskLock = null;
 
