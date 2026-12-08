@@ -2,7 +2,14 @@ const { lab: labId, folder, file } = document.body.dataset;
 
 import { FitAddon, init as initGhostty, Terminal } from "ghostty-web";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { checkSupport, createKernel, resetDataDisk } from "unkernel/web";
+import {
+  checkSupport,
+  clearMovedDataDisk,
+  createKernel,
+  dataDiskInfo,
+  opfsAvailable,
+  resetDataDisk,
+} from "unkernel/web";
 import { resetActivity8, runActivity8Checks } from "./lab-act8.js";
 import { resetActivity7, runActivity7Checks } from "./lab-act7.js";
 import { runActivity3Checks } from "./lab-act3.js";
@@ -44,6 +51,69 @@ function acquireDiskLock() {
 
 function isSnapshotMode() {
   return Boolean(diskLock && !diskLock.persistent);
+}
+
+function migrateIdbToOpfs(onProgress) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(
+      new URL("./opfs-migrate-worker.js", import.meta.url),
+      { type: "module" }
+    );
+    const cleanup = () => worker.terminate();
+    worker.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (msg?.type === "progress") {
+        onProgress?.(msg);
+      } else if (msg?.type === "done") {
+        cleanup();
+        resolve(msg.result);
+      } else if (msg?.type === "error") {
+        cleanup();
+        const err = new Error(msg.message || "OPFS migration failed");
+        err.name = msg.name || "Error";
+        reject(err);
+      }
+    });
+    worker.addEventListener("error", (event) => {
+      cleanup();
+      reject(event.error || new Error(event.message || "OPFS migration worker failed"));
+    });
+    worker.postMessage({ start: true });
+  });
+}
+
+async function resolveDiskBackend() {
+  if (!(await opfsAvailable())) return "idb";
+
+  try {
+    const [opfsInfo, idbInfo] = await Promise.all([
+      dataDiskInfo({ backend: "opfs" }),
+      dataDiskInfo({ backend: "idb" }),
+    ]);
+
+    if (opfsInfo.complete) {
+      if (idbInfo.fenced && (idbInfo.blocks ?? 0) > 0) {
+        clearMovedDataDisk().catch((err) => console.warn("clearMovedDataDisk:", err));
+      }
+      return "opfs";
+    }
+
+    if (idbInfo.exists && idbInfo.complete && !idbInfo.fenced) {
+      setStatus("booting", "Migrating saved disk to OPFS…");
+      await migrateIdbToOpfs(({ done, total }) => {
+        if (total > 0) {
+          const pct = Math.min(100, Math.round((done / total) * 100));
+          setStatus("booting", `Migrating saved disk to OPFS (${pct}%)…`);
+        }
+      });
+      clearMovedDataDisk().catch((err) => console.warn("clearMovedDataDisk:", err));
+    }
+
+    return "opfs";
+  } catch (err) {
+    console.warn("OPFS unavailable or migration failed, falling back to IndexedDB:", err);
+    return "idb";
+  }
 }
 
 const statusDot = document.getElementById("status-dot");
@@ -459,11 +529,17 @@ async function boot() {
       diskLock = await acquireDiskLock();
     }
     const diskMode = !useWorker || diskLock?.persistent ? "persistent" : "snapshot";
+    const diskBackend = useWorker && diskMode === "persistent"
+      ? await resolveDiskBackend()
+      : null;
+    const disks = diskBackend
+      ? [{ kind: "data", template: "bundled", mode: "persistent", backend: diskBackend }]
+      : undefined;
 
     vm = await createKernel({
       distro: DISTRO_URL,
       worker: useWorker,
-      disks: useWorker ? [{ kind: "data", template: "bundled", mode: diskMode }] : undefined,
+      disks,
       onProgress: (p) => {
         setStatus("booting", `Stage: ${p.stage}…`);
       },
@@ -482,7 +558,9 @@ async function boot() {
 
     const elapsed = Math.round(performance.now() - t0);
     const modeLabel = useWorker
-      ? (diskMode === "snapshot" ? "Worker · Snapshot" : "Worker")
+      ? (diskMode === "snapshot"
+          ? "Worker · Snapshot"
+          : `Worker · ${diskBackend === "opfs" ? "OPFS" : "IDB"}`)
       : "Main";
     setStatus("ready", `Ready (${elapsed} ms · ${modeLabel})`);
     setControlsEnabled(true);
@@ -800,10 +878,14 @@ btnResetDisk.addEventListener("click", async () => {
     }
   }
   setStatus("booting", "Factory resetting VM disk…");
-  try {
-    await resetDataDisk();
-  } catch (err) {
-    console.warn("resetDataDisk:", err);
+  const resetResults = await Promise.allSettled([
+    resetDataDisk({ backend: "opfs" }),
+    resetDataDisk({ backend: "idb" }),
+  ]);
+  for (const res of resetResults) {
+    if (res.status === "rejected" && res.reason?.name !== "OpfsUnavailableError") {
+      console.warn("resetDataDisk:", res.reason);
+    }
   }
   boot();
 });

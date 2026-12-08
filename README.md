@@ -17,7 +17,7 @@ It boots a real **Linux 7.x kernel** and **Debian 13 (trixie) `aarch64`** userla
   - **Activity 3 (`src/lab-act3.js`):** System information collection, formatting, and output validation in `~/act3/linux-sys-info.sh`.
   - **Activity 7 (`src/lab-act7.js`):** Single-process behavioral grader checking directory-independent execution under a stripped cron environment, `mkdir -p` safeguard, `stderr` error handling & `cron.log` redirection, top-of-minute (`:00`–`:05`) scheduled `cron` runs across ≥2 distinct minutes, planted failure diagnosis & recovery, and `crontab -l` entries (including the commented 8:00 a.m. daily schedule).
   - **Activity 8 (`src/lab-act8.js`):** Runs `test_rescue.py` inside `~/act8` covering secret redaction, JSON error handling, validation gates, overwrite protection, and exit codes.
-- **Persistent workspace, single-tab lock & safe resets:** Student edits persist across reloads in an IndexedDB-backed `ext4` overlay disk (`kwdisk:kwdata-v1`). A `navigator.locks` single-tab lock prevents two tabs from corrupting the same disk (a second tab automatically boots in memory-only `snapshot` mode with a warning banner). Confirmation-gated **Reset Lab Files** (Activities 1, 7, 8) and **Factory Reset VM** controls provide safe recovery — and **Factory Reset VM** / **Restart VM** remain enabled even if a boot fails.
+- **Persistent workspace, single-tab lock & safe resets:** Student edits persist across reloads in an OPFS-backed `ext4` overlay disk (with automatic one-way migration from legacy IndexedDB disks and graceful IndexedDB fallback where OPFS is unavailable). A `navigator.locks` single-tab lock prevents two tabs from corrupting the same disk (a second tab automatically boots in memory-only `snapshot` mode with a warning banner). Confirmation-gated **Reset Lab Files** (Activities 1, 7, 8) and **Factory Reset VM** controls provide safe recovery — and **Factory Reset VM** / **Restart VM** remain enabled even if a boot fails.
 - **Browser fingerprint inspector:** Displays the first 32 hexadecimal characters of a SHA-256 fingerprint computed from browser and environment characteristics.
 
 ---
@@ -30,7 +30,7 @@ flowchart LR
     UI["Lab Guide & Controls<br/>(index.html, src/main.js)"]
     Term["ghostty-web Terminal<br/>(ghostty-vt.wasm + Canvas)"]
     Worker["Web Worker<br/>unkernel.wasm (Linux 7.x + kwemu)"]
-    IDB["IndexedDB<br/>Persistent ext4 Overlay (kwdata)"]
+    IDB["OPFS (or IndexedDB fallback)<br/>Persistent ext4 Overlay (kwdata)"]
 
     UI -- "cmd chips / vm.exec() grader" --> Worker
     Term <-- "PTY I/O & resize" --> Worker
