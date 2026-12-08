@@ -47,7 +47,7 @@ RUN mkdir -p /tmp/debs/partial && \
       install -y --download-only --no-install-recommends nano vim tree procps cron && \
     for deb in /tmp/debs/*.deb; do dpkg-deb -x "$deb" /rootfs; done && \
     ln -sf vim.basic /rootfs/usr/bin/vim && \
-    rm -rf /tmp/debs /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/usr/share/doc/* /rootfs/usr/share/man/* /rootfs/usr/share/info/*
+    rm -rf /tmp/debs /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/var/cache/debconf/* /rootfs/usr/share/doc/* /rootfs/usr/share/man/* /rootfs/usr/share/info/* /rootfs/usr/share/locale/* /rootfs/usr/share/vim/vim*/doc /rootfs/usr/share/vim/vim*/tutor
 
 # 2a. Install Python 3.15.2 (aarch64-unknown-linux-gnu standalone release, pinned tag) into /usr/local
 ARG PYTHON_VERSION=3.15.2
@@ -61,7 +61,7 @@ urllib.request.urlretrieve(url, '/tmp/python.tar.gz')" && \
     ln -sf /usr/local/bin/python3 /rootfs/usr/local/bin/python && \
     ln -sf /usr/local/bin/python3 /rootfs/usr/bin/python3 && \
     ln -sf /usr/local/bin/python3 /rootfs/usr/bin/python && \
-    rm -rf /tmp/python.tar.gz /rootfs/usr/local/share/man
+    rm -rf /tmp/python.tar.gz /rootfs/usr/local/share/man /rootfs/usr/local/include /rootfs/usr/local/lib/python*/test /rootfs/usr/local/lib/python*/idlelib /rootfs/usr/local/lib/python*/tkinter /rootfs/usr/local/lib/python*/turtledemo /rootfs/usr/local/lib/python*/ensurepip /rootfs/usr/local/lib/python*/pydoc_data
 
 # 3. Create unprivileged student user (uid 1000)
 RUN printf 'student:x:1000:1000:Student:/home/student:/bin/bash\n' >> /rootfs/etc/passwd && \
@@ -100,10 +100,15 @@ RUN printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' > /rootfs/home/student/.bash_prof
 COPY scripts/kw-init /rootfs/usr/local/sbin/kw-init
 RUN chmod +x /rootfs/usr/local/sbin/kw-init
 
-# 7. Pack into an EROFS image labelled "kwroot" (required by unkernel's initramfs)
-# Uncompressed EROFS avoids multi-page vmap in unkernel's flat vmalloc and streams lazily via HTTP Range requests
+# 7. Pack into a Zstd-compressed EROFS image labelled "kwroot" and stamp unkernel's KWDISTRO prefetch header
+COPY scripts/stamp-distro-header.py /tmp/stamp-distro-header.py
 RUN mkdir -p /out && \
-    mkfs.erofs -L kwroot /out/debian-trixie.erofs /rootfs
+    mkfs.erofs -zzstd,level=15 -C131072 -Efragments,dedupe -L kwroot /out/debian-trixie.erofs /rootfs && \
+    fsck.erofs /out/debian-trixie.erofs && \
+    python3 /tmp/stamp-distro-header.py /out/debian-trixie.erofs \
+      --distro "$(cat /rootfs/usr/lib/kw-distro)" \
+      --image-id "$(cat /rootfs/usr/lib/kw-image)" \
+      --prefetch-mib 4
 
 # Build the static site with the generated root filesystem included.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS web-build

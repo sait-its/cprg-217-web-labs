@@ -1,10 +1,24 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createKernel } from "unkernel/node";
+import fs from "node:fs";
+import { createKernel, readDistroHeader } from "unkernel/node";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distroPath = path.resolve(__dirname, "../public/distros/debian-trixie.erofs");
 
+const stat = fs.statSync(distroPath);
+const head = Buffer.alloc(136);
+const fd = fs.openSync(distroPath, "r");
+try {
+  fs.readSync(fd, head, 0, head.length, 0);
+} finally {
+  fs.closeSync(fd);
+}
+const header = readDistroHeader(new Uint8Array(head), stat.size);
+if (!header || header.distro !== "debiantrixie" || header.size !== stat.size || header.prefetch <= 0) {
+  throw new Error(`Invalid or missing KWDISTRO header: ${JSON.stringify(header)}`);
+}
+console.log("KWDISTRO header:", header);
 console.log("Booting", distroPath);
 const t0 = Date.now();
 const vm = await createKernel({ distro: distroPath });
