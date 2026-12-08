@@ -19,7 +19,6 @@ import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 import imageVersion from "../scripts/image-version?raw";
 
 const DISTRO_URL = `/distros/debian-${imageVersion.trim()}.erofs`;
-const MEMORY_MIB = 512;
 const DISK_LOCK_NAME = "cprg217-unkernel-data-disk";
 let diskLock = null;
 
@@ -224,6 +223,7 @@ let term = null;
 let fitAddon = null;
 let termInputDisposable = null;
 let termResizeDisposable = null;
+let bootOutputUnsub = null;
 
 // The terminal's container-level paste handler sends raw text, bypassing
 // bracketed paste. Route all clipboard pastes through the terminal API.
@@ -316,6 +316,7 @@ async function startShell(kernel, { initial = false } = {}) {
     await pty.close();
     return;
   }
+  stopBootOutput();
   shell = pty;
   const outputDone = pty.output.pipeTo(new WritableStream({
     write(bytes) {
@@ -493,6 +494,31 @@ async function handleRunChecks() {
   }
 }
 
+function stopBootOutput() {
+  if (!bootOutputUnsub) return;
+  const unsub = bootOutputUnsub;
+  bootOutputUnsub = null;
+  try {
+    unsub();
+  } catch {
+    // ignore unsubscribe errors
+  }
+  if (term) term.write("\x1b[0m\r\n");
+}
+
+function attachBootOutput(kernel) {
+  stopBootOutput();
+  const decoder = new TextDecoder();
+  bootOutputUnsub = kernel.onOutput((bytes) => {
+    if (vm !== kernel || !term) return;
+    const text = decoder.decode(bytes, { stream: true });
+    if (!text) return;
+    // Normalize bare LF to CRLF and render kernel boot log in dim grey
+    const normalized = text.replace(/\r?\n/g, "\r\n");
+    term.write(`\x1b[90m${normalized}\x1b[0m`);
+  });
+}
+
 async function syncKernel(kernel, timeoutMs = 2000) {
   if (!kernel || isSnapshotMode()) return;
   try {
@@ -525,6 +551,7 @@ async function boot() {
   hideBanner();
   setControlsEnabled(false);
 
+  stopBootOutput();
   if (vm) {
     const oldVm = vm;
     vm = null;
@@ -573,7 +600,6 @@ async function boot() {
       createKernel({
         distro: DISTRO_URL,
         worker: useWorker,
-        memoryMiB: MEMORY_MIB,
         disks,
         onProgress: (p) => {
           setStatus("booting", `Stage: ${p.stage}…`);
@@ -582,6 +608,7 @@ async function boot() {
       termReady,
     ]);
     vm = kernel;
+    attachBootOutput(vm);
 
     setStatus("booting", "Waiting for Linux shell…");
     const startupTasks = [startShell(vm, { initial: true })];
@@ -905,6 +932,7 @@ btnResetDisk.addEventListener("click", async () => {
   if (!ok) return;
 
   setControlsEnabled(false);
+  stopBootOutput();
   if (vm) {
     const oldVm = vm;
     vm = null;

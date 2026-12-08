@@ -166,6 +166,8 @@ npm run test:image
 
 # 4. Start the local dev server (http://127.0.0.1:5173/)
 npm run dev
+# or start the dev server and listen on all host IPs
+npm run dev -- --host
 ```
 
 ---

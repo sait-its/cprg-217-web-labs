@@ -16,13 +16,13 @@ try {
   fs.closeSync(fd);
 }
 const header = readDistroHeader(new Uint8Array(head), stat.size);
-if (!header || header.distro !== "debiantrixie" || header.image !== imageId || header.size !== stat.size || header.prefetch <= 0) {
+if (!header || header.distro !== "debiantrixie" || header.image !== imageId || header.size !== stat.size || header.prefetch <= 0 || header.background <= header.prefetch) {
   throw new Error(`Invalid or missing KWDISTRO header: ${JSON.stringify(header)}`);
 }
 console.log("KWDISTRO header:", header);
 console.log("Booting", distroPath);
 const t0 = Date.now();
-const vm = await createKernel({ distro: distroPath, memoryMiB: 512 });
+const vm = await createKernel({ distro: distroPath });
 
 try {
   const res = await vm.exec("/bin/bash", [
