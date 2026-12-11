@@ -8,7 +8,7 @@ It boots a real **Linux 7.x kernel** and **Debian 13 (trixie) `aarch64`** userla
 
 ## Features
 
-- **Real Linux in the browser (~350–700 ms boot):** Debian 13 (trixie) `arm64` with `bash 5.2`, `grep 3.11`, `tree 2.2`, `cron`, `Python 3.15.2`, `nano 8.4`, and Vim (`scripts/vimrc` + `EDITOR=nano`), plus simulated CPU info for Activity 3.
+- **Real Linux in the browser (~350–700 ms boot):** Debian 13 (trixie) `arm64` with `bash 5.2`, `grep 3.11`, `tree 2.2`, `cron`, `Python 3.15.3`, `nano 8.4`, and Vim (`scripts/vimrc` + `EDITOR=nano`), plus simulated CPU info for Activity 3.
 - **Ghostty WASM terminal (`ghostty-web`):** Crisp `<canvas>` rendering, full ANSI color & Unicode box-drawing support, light/dark theme toggle, independent guide and terminal font size controls (`A⌄` / `A⌃`, persisted in `localStorage`), clean alt-screen buffer reset across VM restarts, and dynamic PTY resize (`SIGWINCH`).
 - **Split-pane interactive lab guide:** Tabbed instructions per activity (`Overview`, `Part 1`–`Part 5`, `Check & Submit`), clickable command chips (`.cmd-chip`) that run directly in the live terminal, copy buttons (`.copy-btn`) for crontab/code snippets, script download buttons, and a draggable divider clamped between `1/3` and `1/2` of the viewport width.
 - **In-browser auto-graders (`vm.exec`):** All five activities include automated behavioral checks inside the running VM:
@@ -69,12 +69,12 @@ flowchart LR
 - Building `scripts/Dockerfile.image` works on standard `linux/amd64` Docker hosts without `--privileged` or host `binfmt_misc`:
   1. `fakeroot mmdebstrap --mode=chrootless --architectures=arm64 --variant=minbase --include=bash,grep` creates the base Debian trixie `arm64` rootfs natively.
   2. `apt-get --download-only` + `dpkg-deb -x` unpacks `nano`, `vim`, `tree`, `cron`, and supporting `arm64` packages and their dependencies.
-  3. **Python 3.15.2** (`astral-sh/python-build-standalone`, `aarch64-unknown-linux-gnu-install_only_stripped`) is extracted into `/usr/local`.
+  3. **Python 3.15.3** (`astral-sh/python-build-standalone`, `aarch64-unknown-linux-gnu-install_only_stripped`) is extracted into `/usr/local`.
 
 ### 4. Baked Lab Files, Read-Only Reset Templates & Resilient `python` Symlinks
 - Starter files for all five activities (`scripts/act1/`, `scripts/act2/`, `scripts/act3/`, `scripts/act7/`, and `scripts/act8/`) are baked directly into `/home/student/{act1,act2,act3,act7,act8}` inside the EROFS image, keeping browser startup fast (~350–700 ms).
 - Pristine read-only templates are stored under `/usr/share/cprg217/` (`root:root`) so **Reset Lab Files** can cleanly restore `~/act1`, `~/act7` (including clearing `reports/`, `logs/`, and `crontab`), and `~/act8` without touching other labs or shell configs.
-- `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.2) so both `python` and `python3` work reliably — even if a returning student has an older IndexedDB overlay.
+- `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.3) so both `python` and `python3` work reliably — even if a returning student has an older IndexedDB overlay.
 
 ### 5. Boot Readiness Synchronization
 - `createKernel()` resolves as soon as the kernel starts running, before `/init` finishes mounting `wda`/`wdb` and launching `kw-init`.

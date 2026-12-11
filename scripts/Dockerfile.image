@@ -49,9 +49,9 @@ RUN mkdir -p /tmp/debs/partial && \
     ln -sf vim.basic /rootfs/usr/bin/vim && \
     rm -rf /tmp/debs /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/var/cache/debconf/* /rootfs/usr/share/doc/* /rootfs/usr/share/man/* /rootfs/usr/share/info/* /rootfs/usr/share/locale/* /rootfs/usr/share/vim/vim*/doc /rootfs/usr/share/vim/vim*/tutor
 
-# 2a. Install Python 3.15.2 (aarch64-unknown-linux-gnu standalone release, pinned tag) into /usr/local
-ARG PYTHON_VERSION=3.15.2
-ARG PYTHON_BUILD_TAG=20261124
+# 2a. Install Python 3.15.3 (aarch64-unknown-linux-gnu standalone release, pinned tag) into /usr/local
+ARG PYTHON_VERSION=3.15.3
+ARG PYTHON_BUILD_TAG=20261210
 RUN python3 -c "import urllib.request; \
 url = 'https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_BUILD_TAG}/cpython-${PYTHON_VERSION}%2B${PYTHON_BUILD_TAG}-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz'; \
 print('Downloading', url); \
