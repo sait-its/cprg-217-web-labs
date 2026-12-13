@@ -1,9 +1,20 @@
 import "./style.css";
+import {
+  applyTheme,
+  enterLab,
+  initWorkspace,
+  leaveLab,
+  prebootInBackground,
+} from "./main.js";
 
 // The container supplies this text at startup; static/dev deployments may omit it.
 fetch("/server-name.txt", { cache: "no-store" })
-  .then(response => response.ok && response.headers.get("content-type")?.startsWith("text/plain") ? response.text() : "")
-  .then(name => {
+  .then((response) =>
+    response.ok && response.headers.get("content-type")?.startsWith("text/plain")
+      ? response.text()
+      : ""
+  )
+  .then((name) => {
     const element = document.getElementById("server-name");
     if (element && name.trim()) {
       element.textContent = `Served by: ${name.trim()}`;
@@ -11,6 +22,8 @@ fetch("/server-name.txt", { cache: "no-store" })
     }
   })
   .catch(() => {});
+
+const CATALOG_TITLE = "CPRG217 · Scripting labs";
 
 const labs = [
   { id: "act1", title: "Python File Processing", description: "Inspect files and identify duplicate evidence using Python and MD5 hashes.", file: "file_detective.py", hasCheck: true, hasReset: true },
@@ -20,75 +33,120 @@ const labs = [
   { id: "act8", title: "Broken Automation Rescue", description: "Repair a Python reporting script and verify five fixes with the supplied checker.", file: "report_runner.py", hasCheck: true, hasReset: true },
 ];
 
-const selected = labs.find(lab => lab.id === new URLSearchParams(location.search).get("lab"));
-document.documentElement.dataset.theme = localStorage.getItem("unkernel-lab-theme") === "light" ? "light" : "dark";
+const catalogView = document.getElementById("catalog-view");
+const workspaceView = document.getElementById("workspace-view");
+const catalogVmStatus = document.getElementById("catalog-vm-status");
+const catalogStatusDot = document.getElementById("catalog-status-dot");
+const catalogStatusText = document.getElementById("catalog-status-text");
+const themeButton = document.getElementById("catalog-theme");
+const catalogSun = document.getElementById("catalog-sun");
+const catalogMoon = document.getElementById("catalog-moon");
 
-if (selected) {
-  const guides = import.meta.glob("./act*.html", { query: "?raw", import: "default" });
-  const [shell, guide] = await Promise.all([
-    import("./workspace.html?raw"),
-    guides[`./${selected.id}.html`](),
-  ]);
-  document.body.innerHTML = shell.default;
-  document.querySelector(".guide-content").innerHTML = guide;
-  document.title = `CPRG217 · Activity ${selected.id.slice(3)}: ${selected.title}`;
-  document.querySelector(".brand h1").textContent = document.title;
-  const tabs = document.querySelector(".tab-list");
-  for (const panel of document.querySelectorAll(".tab-panel")) {
-    const id = panel.id.slice(6);
-    const button = document.createElement("button");
-    button.className = panel.classList.contains("active") ? "tab active" : "tab";
-    button.dataset.tab = id;
-    button.textContent = id === "overview" ? "Overview" : id === "submit" ?
-      (selected.hasCheck ? "Check & Submit" : "Submission") : "Part " + id.slice(4);
-    tabs.append(button);
-  }
-  const toolbar = document.querySelector(".terminal-quick");
-  const folder = selected.folder ?? selected.id;
-  const dir = "~/" + folder;
-  const commands = [[`cd ${dir}`, `cd ${dir} && clear`]];
-  if (selected.file) {
-    for (const editor of ["nano", "vim"]) commands.push([editor, `${editor} ${dir}/${selected.file}`]);
-  }
-  for (const [label, cmd] of commands) {
-    const button = document.createElement("button");
-    button.className = "mini-btn cmd-chip";
-    button.dataset.cmd = cmd;
-    button.textContent = label;
-    toolbar.insertBefore(button, toolbar.querySelector(".toolbar-sep"));
-  }
-  if (!selected.hasCheck) {
-    document.getElementById("btn-check").remove();
-  }
-  if (!selected.hasReset) {
-    document.getElementById("btn-reset-lab").remove();
-  }
-  document.body.dataset.lab = selected.id;
-  document.body.dataset.folder = folder;
-  if (selected.file) document.body.dataset.file = selected.file;
-  await import("./main.js");
-} else {
-  const themeButton = document.getElementById("catalog-theme");
-  const updateThemeButton = () => {
-    const isLight = document.documentElement.dataset.theme === "light";
-    document.getElementById("catalog-sun").classList.toggle("hidden", isLight);
-    document.getElementById("catalog-moon").classList.toggle("hidden", !isLight);
+function getLabFromLocation() {
+  const id = new URLSearchParams(location.search).get("lab");
+  return labs.find((lab) => lab.id === id) ?? null;
+}
+
+function updateCatalogThemeButton(theme) {
+  const isLight = theme === "light";
+  catalogSun?.classList.toggle("hidden", isLight);
+  catalogMoon?.classList.toggle("hidden", !isLight);
+  if (themeButton) {
     themeButton.title = isLight ? "Switch to dark mode" : "Switch to light mode";
     themeButton.setAttribute("aria-label", isLight ? "Switch to dark mode" : "Switch to light mode");
-  };
-  updateThemeButton();
-  themeButton.addEventListener("click", () => {
-    const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = nextTheme;
-    localStorage.setItem("unkernel-lab-theme", nextTheme);
-    updateThemeButton();
-  });
-
-  const list = document.getElementById("lab-list");
-  for (const lab of labs) {
-    const link = document.createElement("a");
-    link.href = `?lab=${lab.id}`;
-    link.innerHTML = `<small>Activity ${lab.id.slice(3).padStart(2, "0")}</small><h2>${lab.title}</h2><p>${lab.description}</p><span aria-hidden="true">→</span>`;
-    list.append(link);
   }
+}
+
+function updateCatalogVmStatus(state, text) {
+  if (!catalogVmStatus || !catalogStatusDot || !catalogStatusText) return;
+  if (!text) {
+    catalogVmStatus.hidden = true;
+    return;
+  }
+  catalogStatusDot.className = `brand-dot ${state}`;
+  catalogStatusText.textContent = text;
+  catalogVmStatus.hidden = false;
+}
+
+const initialTheme = localStorage.getItem("unkernel-lab-theme") === "light" ? "light" : "dark";
+document.documentElement.dataset.theme = initialTheme;
+updateCatalogThemeButton(initialTheme);
+
+// Avoid flashing the catalog if the page loaded directly on ?lab=...
+if (getLabFromLocation()) {
+  catalogView.classList.add("hidden");
+  workspaceView.classList.remove("hidden");
+}
+
+const list = document.getElementById("lab-list");
+for (const lab of labs) {
+  const link = document.createElement("a");
+  link.href = `?lab=${lab.id}`;
+  link.dataset.labId = lab.id;
+  link.innerHTML = `<small>Activity ${lab.id.slice(3).padStart(2, "0")}</small><h2>${lab.title}</h2><p>${lab.description}</p><span aria-hidden="true">→</span>`;
+  list.append(link);
+}
+
+function isPlainLeftClick(event) {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+async function syncRoute() {
+  const selected = getLabFromLocation();
+  if (selected) {
+    catalogView.classList.add("hidden");
+    workspaceView.classList.remove("hidden");
+    await enterLab(selected);
+  } else {
+    leaveLab();
+    workspaceView.classList.add("hidden");
+    catalogView.classList.remove("hidden");
+    document.title = CATALOG_TITLE;
+  }
+}
+
+list.addEventListener("click", (event) => {
+  const link = event.target.closest("a[data-lab-id]");
+  if (!link || !isPlainLeftClick(event)) return;
+  event.preventDefault();
+  const labId = link.dataset.labId;
+  if (new URLSearchParams(location.search).get("lab") !== labId) {
+    history.pushState({ lab: labId }, "", `?lab=${labId}`);
+  }
+  syncRoute();
+});
+
+themeButton?.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  applyTheme(next);
+});
+
+window.addEventListener("popstate", () => {
+  syncRoute();
+});
+
+initWorkspace({
+  workspaceRoot: workspaceView,
+  onNavigateCatalog() {
+    if (location.search) {
+      history.pushState({}, "", "./");
+    }
+    syncRoute();
+  },
+  onThemeChange: updateCatalogThemeButton,
+  onStatusChange: updateCatalogVmStatus,
+});
+
+applyTheme(initialTheme);
+
+if (getLabFromLocation()) {
+  syncRoute();
+} else {
+  prebootInBackground();
 }

@@ -774,3 +774,24 @@ body.resizing {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.workspace-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.catalog-vm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.catalog-vm-status[hidden] {
+  display: none;
+}

@@ -6,10 +6,14 @@
     <title>CPRG217 · Scripting labs</title>
   </head>
   <body>
-    <main class="catalog">
+    <main class="catalog" id="catalog-view">
       <header>
         <div class="catalog-heading">
           <p>CPRG217 / Scripting</p>
+          <span id="catalog-vm-status" class="catalog-vm-status" hidden>
+            <span class="brand-dot" id="catalog-status-dot"></span>
+            <span id="catalog-status-text"></span>
+          </span>
           <span id="server-name" hidden></span>
           <button class="icon-btn" id="catalog-theme" type="button" title="Switch to light mode" aria-label="Switch color theme">
               <svg id="catalog-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -25,6 +29,7 @@
       </header>
       <nav aria-label="Lab activities" id="lab-list"></nav>
     </main>
+    <div id="workspace-view" class="workspace-view hidden"></div>
     <script type="module" src="/src/catalog.js"></script>
   </body>
 </html>
