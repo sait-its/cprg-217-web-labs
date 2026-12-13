@@ -103,12 +103,19 @@ try:
             return bool(swap_line) and line.split() == swap_line.split()
         if index == 2:
             disk = subprocess.run(["df", "-h"], capture_output=True, text=True, timeout=15)
-            disks = [row.split() for row in disk.stdout.splitlines() if row.startswith("/dev/")]
-            percentages = [int(row[4].rstrip("%")) for row in disks if len(row) >= 6 and re.fullmatch(r"\d+%", row[4])]
-            if not percentages:
+            disks = [row.split(maxsplit=5) for row in disk.stdout.splitlines() if row.startswith("/dev/")]
+            disks = [row for row in disks if len(row) == 6 and re.fullmatch(r"\d+%", row[4])]
+            submitted = line.split(maxsplit=5)
+            if not disks or len(submitted) != 6:
                 return False
-            least = str(min(percentages)) + "%"
-            return any(line.split() == row for row in disks if len(row) >= 6 and row[4] == least)
+            least = min(int(row[4][:-1]) for row in disks)
+            # Used and available space can change between the script and this df run.
+            return any(
+                int(row[4][:-1]) == least
+                and submitted[:2] == row[:2]
+                and submitted[4:] == row[4:]
+                for row in disks
+            )
         if index == 3:
             return line == passwd_row(user)
         return line == str(pwd.getpwnam(user).pw_uid)
