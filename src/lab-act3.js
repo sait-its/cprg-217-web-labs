@@ -1,4 +1,4 @@
-const SCRIPT = "/home/student/act3/linux-sys-info.sh";
+import { runStreamingGrader } from "./check-stream.js";
 
 const grader = String.raw`
 import json, os, pwd, re, shlex, subprocess, sys, tempfile
@@ -20,9 +20,18 @@ details = [
     "Pipe the current user's passwd entry into cut and output only field 3.",
 ]
 
+completed = 0
+
+def emit(title, passed, detail):
+    global completed
+    completed += 1
+    print(json.dumps({"result": {"title": title, "passed": bool(passed), "detail": detail}}), flush=True)
+
 def fail_all(detail):
-    print(json.dumps({"results": [{"title": title, "passed": False, "detail": detail} for title in titles]}))
+    for title in titles[completed:]:
+        emit(title, False, detail)
     sys.exit()
+
 
 try:
     if not script.is_file():
@@ -66,6 +75,44 @@ try:
         with open("/etc/passwd", encoding="utf-8") as passwd:
             return next(line.rstrip("\n") for line in passwd if line.split(":", 1)[0] == username)
 
+    output_error = None
+    lines_out = []
+    if commands:
+        env = os.environ.copy()
+        env["USER"] = user
+        try:
+            actual = subprocess.run(["bash", str(script)], env=env, cwd=script.parent, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            fail_all("The script did not finish within 30 seconds. Remove prompts and check for commands waiting for input.")
+
+        lines_out = actual.stdout.splitlines()
+        if actual.returncode != 0 or actual.stderr or len(lines_out) != len(commands):
+            output_error = (
+                f"Running the script must succeed and produce {len(commands)} output line(s) "
+                f"(one per command) with no errors or extra output."
+            )
+
+    def matches_vm(index, line):
+        if index == 0:
+            cpu = subprocess.run(["lscpu"], capture_output=True, text=True, timeout=15)
+            cpu_line = next((row for row in cpu.stdout.splitlines() if row.strip().startswith("Byte Order:")), "")
+            return bool(cpu_line) and line.split() == cpu_line.split()
+        if index == 1:
+            swap = subprocess.run(["free", "-h"], capture_output=True, text=True, timeout=15)
+            swap_line = next((row for row in swap.stdout.splitlines() if row.strip().startswith("Swap:")), "")
+            return bool(swap_line) and line.split() == swap_line.split()
+        if index == 2:
+            disk = subprocess.run(["df", "-h"], capture_output=True, text=True, timeout=15)
+            disks = [row.split() for row in disk.stdout.splitlines() if row.startswith("/dev/")]
+            percentages = [int(row[4].rstrip("%")) for row in disks if len(row) >= 6 and re.fullmatch(r"\d+%", row[4])]
+            if not percentages:
+                return False
+            least = str(min(percentages)) + "%"
+            return any(line.split() == row for row in disks if len(row) >= 6 and row[4] == least)
+        if index == 3:
+            return line == passwd_row(user)
+        return line == str(pwd.getpwnam(user).pw_uid)
+
     with tempfile.TemporaryDirectory(prefix=".act3-check-", dir=Path.home()) as tmp:
         mock = Path(tmp)
         fixtures = {
@@ -94,22 +141,13 @@ try:
             [str(pwd.getpwnam(user).pw_uid), str(alternate.pw_uid)],
         ]
 
-        results = []
         for index, title in enumerate(titles):
             if index >= len(commands):
-                results.append({
-                    "title": title,
-                    "passed": False,
-                    "detail": f"Missing command {index + 1} of 5. {details[index]}",
-                })
+                emit(title, False, f"Missing command {index + 1} of 5. {details[index]}")
                 continue
 
             if line_errors[index]:
-                results.append({
-                    "title": title,
-                    "passed": False,
-                    "detail": line_errors[index],
-                })
+                emit(title, False, line_errors[index])
                 continue
 
             command = commands[index]
@@ -136,75 +174,29 @@ try:
                     )
                 except subprocess.TimeoutExpired:
                     passed = False
-            results.append({
-                "title": title,
-                "passed": bool(passed),
-                "detail": "Passed with changing system data and user identities." if passed else details[index],
-            })
-
-        if commands:
-            env = os.environ.copy()
-            env["USER"] = user
-            try:
-                actual = subprocess.run(["bash", str(script)], env=env, cwd=script.parent, capture_output=True, text=True, timeout=30)
-            except subprocess.TimeoutExpired:
-                fail_all("The script did not finish within 30 seconds. Remove prompts and check for commands waiting for input.")
-
-            lines_out = actual.stdout.splitlines()
-            if actual.returncode != 0 or actual.stderr or len(lines_out) != len(commands):
-                msg = (
-                    f"Running the script must succeed and produce {len(commands)} output line(s) "
-                    f"(one per command) with no errors or extra output."
-                )
-                for i in range(len(commands)):
-                    if results[i]["passed"]:
-                        results[i]["passed"] = False
-                        results[i]["detail"] = msg
-            else:
-                cpu_line = ""
-                swap_line = ""
-                correct_disks = []
-                if len(commands) >= 1:
-                    cpu = subprocess.run(["lscpu"], capture_output=True, text=True, timeout=15)
-                    cpu_line = next((line for line in cpu.stdout.splitlines() if line.strip().startswith("Byte Order:")), "")
-                if len(commands) >= 2:
-                    swap = subprocess.run(["free", "-h"], capture_output=True, text=True, timeout=15)
-                    swap_line = next((line for line in swap.stdout.splitlines() if line.strip().startswith("Swap:")), "")
-                if len(commands) >= 3:
-                    disk = subprocess.run(["df", "-h"], capture_output=True, text=True, timeout=15)
-                    disks = [line.split() for line in disk.stdout.splitlines() if line.startswith("/dev/")]
-                    percentages = [int(row[4].rstrip("%")) for row in disks if len(row) >= 6 and re.fullmatch(r"\d+%", row[4])]
-                    if percentages:
-                        least = min(percentages)
-                        correct_disks = [row for row in disks if len(row) >= 6 and row[4] == str(least) + "%"]
-
-                actual_checks = [
-                    bool(cpu_line) and lines_out[0].split() == cpu_line.split(),
-                    len(commands) >= 2 and bool(swap_line) and lines_out[1].split() == swap_line.split(),
-                    len(commands) >= 3 and bool(correct_disks) and lines_out[2].split() in correct_disks,
-                    len(commands) >= 4 and lines_out[3] == passwd_row(user),
-                    len(commands) >= 5 and lines_out[4] == str(pwd.getpwnam(user).pw_uid),
-                ]
-                for i in range(len(commands)):
-                    if results[i]["passed"] and not actual_checks[i]:
-                        results[i]["passed"] = False
-                        results[i]["detail"] = "Output line {} does not match the current VM. {}".format(i + 1, details[i])
-
-        print(json.dumps({"results": results}))
+            detail = details[index]
+            if passed:
+                if output_error:
+                    passed = False
+                    detail = output_error
+                elif matches_vm(index, lines_out[index]):
+                    detail = "Passed with changing system data and user identities."
+                else:
+                    passed = False
+                    detail = "Output line {} does not match the current VM. {}".format(index + 1, details[index])
+            emit(title, passed, detail)
 except (OSError, UnicodeError, ValueError) as exc:
     fail_all("Unable to check the script: " + str(exc))
 `;
 
-export async function runActivity3Checks(vm, { onProgress = () => {} } = {}) {
+export async function runActivity3Checks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
   onProgress({ current: 1, total: 5, label: "validate the script and its output" });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 180000);
   try {
-    const response = await vm.exec("python3", ["-c", grader], {
-      user: "student", cwd: "/home/student/act3", signal: controller.signal,
+    return await runStreamingGrader(vm, grader, {
+      cwd: "/home/student/act3", signal: controller.signal, onResult,
     });
-    if (response.exitCode !== 0) throw new Error(response.stderr || response.stdout);
-    return JSON.parse(response.stdout);
   } catch (error) {
     if (controller.signal.aborted) throw new Error("The checks timed out after 3 minutes.");
     throw error;

@@ -1,3 +1,5 @@
+import { runStreamingGrader } from "./check-stream.js";
+
 export const TEMPLATE_DIR = "/usr/share/cprg217/act1";
 export const LAB_DIR = "/home/student/act1";
 
@@ -37,7 +39,7 @@ unique_names = [n for n in expected_hashes if n not in dup_names]
 
 def run_cli(args, timeout=60.0):
     if not script.is_file():
-        return 1, "", f"File not found: {script}"
+        return 1, "", f"File not found: {script}", False
 
     out_r, out_w = os.pipe()
     err_r, err_w = os.pipe()
@@ -140,7 +142,8 @@ def run_cli(args, timeout=60.0):
     return rc, out, err, False
 
 
-results = []
+def emit(result):
+    print(json.dumps({"result": result}), flush=True)
 
 # 1. Hash all five evidence files
 rc, out, err, timed_out = run_cli(["evidence", "hash"])
@@ -149,7 +152,7 @@ missing = [
     for name, h in expected_hashes.items()
     if name not in out or h not in out
 ]
-results.append({
+emit({
     "id": "part1",
     "title": "Part 1: List all 5 evidence files & MD5 hashes",
     "passed": not timed_out and rc == 0 and len(missing) == 0,
@@ -165,7 +168,7 @@ combined = (out + "\n" + err).strip()
 has_tb = "Traceback (most recent call last):" in combined
 expected = "Folder does not exist"
 passed = not timed_out and rc != 0 and not has_tb and expected in combined
-results.append({
+emit({
     "id": "part2_missing",
     "title": "Part 2a: Clean error for nonexistent folder",
     "passed": passed,
@@ -181,7 +184,7 @@ combined = (out + "\n" + err).strip()
 has_tb = "Traceback (most recent call last):" in combined
 expected = "Expected a folder, but received a file"
 passed = not timed_out and rc != 0 and not has_tb and expected in combined
-results.append({
+emit({
     "id": "part2_file",
     "title": "Part 2b: Clean error when given a file path",
     "passed": passed,
@@ -195,7 +198,7 @@ results.append({
 rc, out, err, timed_out = run_cli(["evidence", "hash", "--dedupe"])
 has_dups = all(n in out for n in dup_names) and (dup_hash in out)
 leaked_unique = [n for n in unique_names if n in out]
-results.append({
+emit({
     "id": "part3_dedupe",
     "title": "Part 3: --dedupe prints only duplicate pair & shared hash",
     "passed": not timed_out and rc == 0 and has_dups and len(leaked_unique) == 0,
@@ -216,7 +219,7 @@ if actual_files == expected_files:
         if actual_h != h:
             modified.append(name)
 intact = (actual_files == expected_files) and len(modified) == 0
-results.append({
+emit({
     "id": "integrity",
     "title": "Read-only rule: evidence/ folder completely unchanged",
     "passed": intact,
@@ -225,28 +228,19 @@ results.append({
               else f"Files={actual_files}, modified={modified}",
 })
 
-print(json.dumps({"results": results, "expectedHashes": expected_hashes}))
+print(json.dumps({"expectedHashes": expected_hashes}), flush=True)
 `;
 
 /**
  * Run all 5 CPRG217 Activity 1 submission checks in a single Python process
  * (using copy-on-write os.fork() per test case to avoid 4 extra Python cold starts).
  */
-export async function runLabChecks(vm, { onProgress = () => {} } = {}) {
+export async function runLabChecks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
   onProgress({ current: 1, total: 5, id: "part1", label: "running all Activity 1 checks" });
   const payload = JSON.stringify({
     labDir: LAB_DIR,
     templateDir: TEMPLATE_DIR,
   });
 
-  const res = await vm.exec("python3", ["-c", PY_GRADER], {
-    cwd: LAB_DIR,
-    input: payload,
-    user: "student",
-  });
-
-  if (res.exitCode !== 0) {
-    throw new Error(`Grader failed: ${res.stderr || res.stdout}`);
-  }
-  return JSON.parse(res.stdout);
+  return runStreamingGrader(vm, PY_GRADER, { cwd: LAB_DIR, input: payload, onResult });
 }

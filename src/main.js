@@ -425,38 +425,29 @@ document.querySelectorAll(".tab").forEach((tab) => {
   });
 });
 
-function renderCheckResults(results) {
-  const passed = results.filter((r) => r.passed).length;
-  const total = results.length;
-  checkSummary.textContent = `${passed} / ${total} checks passed`;
-  checkSummary.className =
-    "check-summary " + (passed === total ? "all-pass" : "some-fail");
+function appendCheckResult(item) {
+  const card = document.createElement("div");
+  card.className = `check-card ${item.passed ? "pass" : "fail"}`;
 
-  checkResults.innerHTML = "";
-  for (const item of results) {
-    const card = document.createElement("div");
-    card.className = `check-card ${item.passed ? "pass" : "fail"}`;
+  const head = document.createElement("div");
+  head.className = "check-card-head";
 
-    const head = document.createElement("div");
-    head.className = "check-card-head";
+  const title = document.createElement("span");
+  title.textContent = item.title;
 
-    const title = document.createElement("span");
-    title.textContent = item.title;
+  const badge = document.createElement("span");
+  badge.className = "check-badge";
+  badge.textContent = item.passed ? "PASS" : "FAIL";
 
-    const badge = document.createElement("span");
-    badge.className = "check-badge";
-    badge.textContent = item.passed ? "PASS" : "FAIL";
+  head.append(title, badge);
+  card.append(head);
 
-    head.append(title, badge);
-    card.append(head);
-
-    if (item.detail) {
-      const pre = document.createElement("pre");
-      pre.textContent = item.detail;
-      card.append(pre);
-    }
-    checkResults.append(card);
+  if (item.detail) {
+    const pre = document.createElement("pre");
+    pre.textContent = item.detail;
+    card.append(pre);
   }
+  checkResults.append(card);
 }
 
 async function handleRunChecks() {
@@ -471,6 +462,15 @@ async function handleRunChecks() {
   checkSummary.textContent = "Running all 5 lab checks inside Debian trixie…";
   checkResults.innerHTML = "";
 
+  let completed = 0;
+  let passed = 0;
+  const showResult = (item) => {
+    appendCheckResult(item);
+    completed++;
+    if (item.passed) passed++;
+    checkSummary.textContent = `${completed} / 5 checks complete`;
+  };
+
   try {
     const runChecks = labId === "act3" ? runActivity3Checks :
       labId === "act2" ? runActivity2Checks :
@@ -480,8 +480,11 @@ async function handleRunChecks() {
       onProgress: ({ current, total, label }) => {
         checkSummary.textContent = `Running check ${current} of ${total}: ${label}…`;
       },
+      onResult: showResult,
     });
-    renderCheckResults(results);
+    for (const item of results.slice(completed)) showResult(item);
+    checkSummary.textContent = `${passed} / ${results.length} checks passed`;
+    checkSummary.className = "check-summary " + (passed === results.length ? "all-pass" : "some-fail");
   } catch (err) {
     checkSummary.className = "check-summary some-fail";
     checkSummary.textContent = `Check failed: ${err?.message ?? err}`;

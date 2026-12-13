@@ -10,7 +10,7 @@ export async function resetActivity8(vm) {
   if (result.exitCode !== 0) throw new Error(result.stderr || result.stdout);
 }
 
-export async function runActivity8Checks(vm, { onProgress = () => {} } = {}) {
+export async function runActivity8Checks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
   const names = [
     "Secret Hygiene & Redaction",
     "Missing & Corrupt JSON Handling",
@@ -48,6 +48,7 @@ except Exception as exc:
     } finally {
       clearTimeout(timer);
     }
+    onResult(results.at(-1));
   }
   return { results };
 }
