@@ -75,7 +75,7 @@ if missing:
 # Start the exact pushed candidate for the local Docker engine's platform.
 container="$(docker run --rm -d -p 127.0.0.1::8080 "$REF")"
 address="$(docker port "$container" 8080/tcp)"
-entry="$(docker exec "$container" sh -ec 'set -- /usr/share/nginx/html/assets/main-*.js; test "$#" -eq 1; test -f "$1"; basename "$1"')"
+entry="$(docker exec "$container" sh -ec 'set -- $(grep -l "/distros/debian-" /usr/share/nginx/html/assets/*.js); test "$#" -eq 1; test -f "$1"; basename "$1"')"
 timeout 120s node scripts/test-oci-image.mjs "http://$address" "$entry"
 
 docker buildx imagetools create --tag "$IMAGE:latest" "$REF"
