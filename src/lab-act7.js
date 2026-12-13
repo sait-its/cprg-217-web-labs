@@ -1,3 +1,5 @@
+import { runStreamingGrader } from "./check-stream.js";
+
 export const TEMPLATE_DIR = "/usr/share/cprg217/act7";
 export const LAB_DIR = "/home/student/act7";
 
@@ -317,40 +319,42 @@ checks = [
     ("Crontab & 8:00 a.m. daily schedule", check_5),
 ]
 
-results = []
 for title, fn in checks:
     try:
         passed, detail = fn()
-        results.append({"title": title, "passed": bool(passed), "detail": detail})
     except Exception as exc:
-        results.append({"title": title, "passed": False, "detail": str(exc)})
+        passed, detail = False, str(exc)
+    print(json.dumps({"result": {"title": title, "passed": bool(passed), "detail": detail}}), flush=True)
 
-print(json.dumps({"results": results}))
 `;
 
-export async function runActivity7Checks(vm, { onProgress = () => {} } = {}) {
+export async function runActivity7Checks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
   onProgress({ current: 1, total: 5, label: "Evaluating Activity 7 script, logs, and crontab" });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 90_000);
+  const completed = [];
   try {
-    const result = await vm.exec("python3", ["-c", grader], {
-      user: "student",
+    return await runStreamingGrader(vm, grader, {
       cwd: LAB_DIR,
       signal: controller.signal,
+      onResult(item) {
+        completed.push(item);
+        onResult(item);
+      },
     });
-    if (result.exitCode !== 0) throw new Error(result.stderr || result.stdout);
-    return JSON.parse(result.stdout);
   } catch (error) {
     if (!controller.signal.aborted) throw error;
-    return {
-      results: [
-        "Directory-independent execution",
-        "Error handling & stdout/stderr redirection",
-        "Proof of scheduled cron runs",
-        "Planted failure diagnosis & recovery",
-        "Crontab & 8:00 a.m. daily schedule",
-      ].map((title) => ({ title, passed: false, detail: "Checks timed out after 90 seconds." })),
-    };
+    const titles = [
+      "Directory-independent execution",
+      "Error handling & stdout/stderr redirection",
+      "Proof of scheduled cron runs",
+      "Planted failure diagnosis & recovery",
+      "Crontab & 8:00 a.m. daily schedule",
+    ];
+    const timedOut = titles.slice(completed.length).map((title) => ({
+      title, passed: false, detail: "Checks timed out after 90 seconds.",
+    }));
+    return { results: completed.concat(timedOut) };
   } finally {
     clearTimeout(timer);
   }

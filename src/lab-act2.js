@@ -83,7 +83,7 @@ except (OSError, UnicodeError) as exc:
     result(False, "Could not complete the check: " + str(exc))
 `;
 
-export async function runActivity2Checks(vm, { onProgress = () => {} } = {}) {
+export async function runActivity2Checks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
   const exists = await vm.exec("test", ["-f", SCRIPT], { user: "student" });
   if (exists.exitCode !== 0) {
     throw new Error("The file ~/act2/create-workspace.sh does not exist. Create and save it before running the checks.");
@@ -113,6 +113,7 @@ export async function runActivity2Checks(vm, { onProgress = () => {} } = {}) {
     } finally {
       clearTimeout(timer);
     }
+    onResult(results.at(-1));
   }
   return { results };
 }

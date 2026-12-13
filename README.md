@@ -8,7 +8,7 @@ It boots a real **Linux 7.x kernel** and **Debian 13 (trixie) `aarch64`** userla
 
 ## Features
 
-- **Real Linux in the browser (~350–700 ms boot):** Debian 13 (trixie) `arm64` with `bash 5.2`, `grep 3.11`, `tree 2.2`, `cron`, `Python 3.15.2`, `nano 8.4`, and Vim (`scripts/vimrc` + `EDITOR=nano`), plus simulated CPU info for Activity 3.
+- **Real Linux in the browser (~350–700 ms boot):** Debian 13 (trixie) `arm64` with `bash 5.2`, `grep 3.11`, `tree 2.2`, `cron`, `Python 3.15.3`, `nano 8.4`, and Vim (`scripts/vimrc` + `EDITOR=nano`), plus simulated CPU info for Activity 3.
 - **Ghostty WASM terminal (`ghostty-web`):** Crisp `<canvas>` rendering, full ANSI color & Unicode box-drawing support, light/dark theme toggle, independent guide and terminal font size controls (`A⌄` / `A⌃`, persisted in `localStorage`), clean alt-screen buffer reset across VM restarts, and dynamic PTY resize (`SIGWINCH`).
 - **Split-pane interactive lab guide:** Tabbed instructions per activity (`Overview`, `Part 1`–`Part 5`, `Check & Submit`), clickable command chips (`.cmd-chip`) that run directly in the live terminal, copy buttons (`.copy-btn`) for crontab/code snippets, script download buttons, and a draggable divider clamped between `1/3` and `1/2` of the viewport width.
 - **In-browser auto-graders (`vm.exec`):** All five activities include automated behavioral checks inside the running VM:
@@ -69,12 +69,12 @@ flowchart LR
 - Building `scripts/Dockerfile.image` works on standard `linux/amd64` Docker hosts without `--privileged` or host `binfmt_misc`:
   1. `fakeroot mmdebstrap --mode=chrootless --architectures=arm64 --variant=minbase --include=bash,grep` creates the base Debian trixie `arm64` rootfs natively.
   2. `apt-get --download-only` + `dpkg-deb -x` unpacks `nano`, `vim`, `tree`, `cron`, and supporting `arm64` packages and their dependencies.
-  3. **Python 3.15.2** (`astral-sh/python-build-standalone`, `aarch64-unknown-linux-gnu-install_only_stripped`) is extracted into `/usr/local`.
+  3. **Python 3.15.3** (`astral-sh/python-build-standalone`, `aarch64-unknown-linux-gnu-install_only_stripped`) is extracted into `/usr/local`.
 
 ### 4. Baked Lab Files, Read-Only Reset Templates & Resilient `python` Symlinks
 - Starter files for all five activities (`scripts/act1/`, `scripts/act2/`, `scripts/act3/`, `scripts/act7/`, and `scripts/act8/`) are baked directly into `/home/student/{act1,act2,act3,act7,act8}` inside the EROFS image, keeping browser startup fast (~350–700 ms).
 - Pristine read-only templates are stored under `/usr/share/cprg217/` (`root:root`) so **Reset Lab Files** can cleanly restore `~/act1`, `~/act7` (including clearing `reports/`, `logs/`, and `crontab`), and `~/act8` without touching other labs or shell configs.
-- `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.2) so both `python` and `python3` work reliably — even if a returning student has an older IndexedDB overlay.
+- `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.3) so both `python` and `python3` work reliably — even if a returning student has an older IndexedDB overlay.
 
 ### 5. Boot Readiness Synchronization
 - `createKernel()` resolves as soon as the kernel starts running, before `/init` finishes mounting `wda`/`wdb` and launching `kw-init`.
@@ -221,6 +221,8 @@ Open `http://localhost:8080`. For access beyond the local machine, configure an 
 
 ### Publish a multi-platform image
 
-Log in with `docker login`, then run `./build-oci-image.sh`. It builds and pushes `hongsait/cprg-217-web-labs` for `linux/amd64` and `linux/arm64` under both `latest` and a dated tag such as `20261201.1`. The date uses the build host's local timezone. The script checks all Docker Hub tag pages and increments the highest number for that date; it stops if the lookup fails. For a private repository, set `DOCKER_HUB_TOKEN` to a Docker Hub API bearer token with repository access. Docker login is still required for the push.
+On a Linux build host with Docker Buildx, Node.js 26+, Python 3.8+, `flock`, and `timeout`, run `docker login`, `npm ci`, and `./build-oci-image.sh`. The script pushes a dated tag such as `20261201.1` for `linux/amd64` and `linux/arm64`. It verifies both platforms are present, starts the candidate on the local Docker engine, checks the packaged image's HTTP byte ranges and ETags, and starts Python in the guest. After those checks pass, it promotes the same digest to `latest` and prints the digest for deployment or rollback.
 
-Docker Buildx and Python 3 are required. The script creates a reusable Docker container builder named `cprg-217-multiplatform` if necessary; set `BUILDX_BUILDER` to use another builder. The root filesystem packer runs on `linux/amd64`, so an arm64-only builder needs amd64 emulation or an amd64 build node. Run only one publishing process at a time: Docker Hub tag lookup and publishing are not an atomic reservation, so concurrent builds can select the same date tag.
+The date uses the build host's local timezone. The script checks Docker Hub's paginated tag listing and increments the highest number for that date. For a private repository, set `DOCKER_HUB_TOKEN` to a Docker Hub API bearer token with repository access. Docker login is still required for the push. The publisher locks tag selection through promotion for the same user on the same host. If publishing from multiple hosts or CI runners, serialize the jobs in CI so they share one release queue.
+
+The script reuses the `cprg-217-multiplatform` builder and its cached layers between runs. Set `BUILDX_BUILDER` to select another builder. The root filesystem packer runs on `linux/amd64`, so an arm64-only builder needs amd64 emulation or an amd64 build node. To reuse the intermediate layers, including the EROFS packer, on fresh builders, set `BUILDX_CACHE_REF` to a dedicated registry cache reference such as `hongsait/cprg-217-web-labs:buildcache`. The publishing credentials need write access to that cache reference.

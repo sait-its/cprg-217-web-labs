@@ -22,7 +22,7 @@ if (!header || header.distro !== "debiantrixie" || header.image !== imageId || h
 console.log("KWDISTRO header:", header);
 console.log("Booting", distroPath);
 const t0 = Date.now();
-const vm = await createKernel({ distro: distroPath, memoryMiB: 512 });
+const vm = await createKernel({ distro: distroPath });
 
 try {
   const res = await vm.exec("/bin/bash", [

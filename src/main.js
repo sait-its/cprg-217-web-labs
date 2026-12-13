@@ -18,8 +18,7 @@ import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
 import imageVersion from "../scripts/image-version?raw";
 
-const DISTRO_URL = `/distros/debian-${imageVersion.trim()}.erofs`;
-const MEMORY_MIB = 512;
+const DISTRO_URL = import.meta.env.VITE_DISTRO_URL ?? `/distros/debian-${imageVersion.trim()}.erofs`;
 const DISK_LOCK_NAME = "cprg217-unkernel-data-disk";
 let diskLock = null;
 
@@ -224,6 +223,7 @@ let term = null;
 let fitAddon = null;
 let termInputDisposable = null;
 let termResizeDisposable = null;
+let bootOutputUnsub = null;
 
 // The terminal's container-level paste handler sends raw text, bypassing
 // bracketed paste. Route all clipboard pastes through the terminal API.
@@ -316,6 +316,7 @@ async function startShell(kernel, { initial = false } = {}) {
     await pty.close();
     return;
   }
+  stopBootOutput();
   shell = pty;
   const outputDone = pty.output.pipeTo(new WritableStream({
     write(bytes) {
@@ -424,38 +425,29 @@ document.querySelectorAll(".tab").forEach((tab) => {
   });
 });
 
-function renderCheckResults(results) {
-  const passed = results.filter((r) => r.passed).length;
-  const total = results.length;
-  checkSummary.textContent = `${passed} / ${total} checks passed`;
-  checkSummary.className =
-    "check-summary " + (passed === total ? "all-pass" : "some-fail");
+function appendCheckResult(item) {
+  const card = document.createElement("div");
+  card.className = `check-card ${item.passed ? "pass" : "fail"}`;
 
-  checkResults.innerHTML = "";
-  for (const item of results) {
-    const card = document.createElement("div");
-    card.className = `check-card ${item.passed ? "pass" : "fail"}`;
+  const head = document.createElement("div");
+  head.className = "check-card-head";
 
-    const head = document.createElement("div");
-    head.className = "check-card-head";
+  const title = document.createElement("span");
+  title.textContent = item.title;
 
-    const title = document.createElement("span");
-    title.textContent = item.title;
+  const badge = document.createElement("span");
+  badge.className = "check-badge";
+  badge.textContent = item.passed ? "PASS" : "FAIL";
 
-    const badge = document.createElement("span");
-    badge.className = "check-badge";
-    badge.textContent = item.passed ? "PASS" : "FAIL";
+  head.append(title, badge);
+  card.append(head);
 
-    head.append(title, badge);
-    card.append(head);
-
-    if (item.detail) {
-      const pre = document.createElement("pre");
-      pre.textContent = item.detail;
-      card.append(pre);
-    }
-    checkResults.append(card);
+  if (item.detail) {
+    const pre = document.createElement("pre");
+    pre.textContent = item.detail;
+    card.append(pre);
   }
+  checkResults.append(card);
 }
 
 async function handleRunChecks() {
@@ -470,6 +462,15 @@ async function handleRunChecks() {
   checkSummary.textContent = "Running all 5 lab checks inside Debian trixie…";
   checkResults.innerHTML = "";
 
+  let completed = 0;
+  let passed = 0;
+  const showResult = (item) => {
+    appendCheckResult(item);
+    completed++;
+    if (item.passed) passed++;
+    checkSummary.textContent = `${completed} / 5 checks complete`;
+  };
+
   try {
     const runChecks = labId === "act3" ? runActivity3Checks :
       labId === "act2" ? runActivity2Checks :
@@ -479,8 +480,11 @@ async function handleRunChecks() {
       onProgress: ({ current, total, label }) => {
         checkSummary.textContent = `Running check ${current} of ${total}: ${label}…`;
       },
+      onResult: showResult,
     });
-    renderCheckResults(results);
+    for (const item of results.slice(completed)) showResult(item);
+    checkSummary.textContent = `${passed} / ${results.length} checks passed`;
+    checkSummary.className = "check-summary " + (passed === results.length ? "all-pass" : "some-fail");
   } catch (err) {
     checkSummary.className = "check-summary some-fail";
     checkSummary.textContent = `Check failed: ${err?.message ?? err}`;
@@ -491,6 +495,31 @@ async function handleRunChecks() {
     btnRestart.disabled = false;
     btnResetDisk.disabled = isSnapshotMode();
   }
+}
+
+function stopBootOutput() {
+  if (!bootOutputUnsub) return;
+  const unsub = bootOutputUnsub;
+  bootOutputUnsub = null;
+  try {
+    unsub();
+  } catch {
+    // ignore unsubscribe errors
+  }
+  if (term) term.write("\x1b[0m\r\n");
+}
+
+function attachBootOutput(kernel) {
+  stopBootOutput();
+  const decoder = new TextDecoder();
+  bootOutputUnsub = kernel.onOutput((bytes) => {
+    if (vm !== kernel || !term) return;
+    const text = decoder.decode(bytes, { stream: true });
+    if (!text) return;
+    // Normalize bare LF to CRLF and render kernel boot log in dim grey
+    const normalized = text.replace(/\r?\n/g, "\r\n");
+    term.write(`\x1b[90m${normalized}\x1b[0m`);
+  });
 }
 
 async function syncKernel(kernel, timeoutMs = 2000) {
@@ -525,6 +554,7 @@ async function boot() {
   hideBanner();
   setControlsEnabled(false);
 
+  stopBootOutput();
   if (vm) {
     const oldVm = vm;
     vm = null;
@@ -573,7 +603,6 @@ async function boot() {
       createKernel({
         distro: DISTRO_URL,
         worker: useWorker,
-        memoryMiB: MEMORY_MIB,
         disks,
         onProgress: (p) => {
           setStatus("booting", `Stage: ${p.stage}…`);
@@ -582,6 +611,7 @@ async function boot() {
       termReady,
     ]);
     vm = kernel;
+    attachBootOutput(vm);
 
     setStatus("booting", "Waiting for Linux shell…");
     const startupTasks = [startShell(vm, { initial: true })];
@@ -905,6 +935,7 @@ btnResetDisk.addEventListener("click", async () => {
   if (!ok) return;
 
   setControlsEnabled(false);
+  stopBootOutput();
   if (vm) {
     const oldVm = vm;
     vm = null;
