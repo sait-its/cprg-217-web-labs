@@ -120,13 +120,21 @@ RUN IMAGE_ID="$(tr -d '\r\n' < /rootfs/usr/lib/kw-image)" && \
 FROM --platform=$BUILDPLATFORM node:26-alpine AS web-build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY index.html vite.config.js ./
 COPY src ./src
 COPY public ./public
 COPY scripts/image-version ./scripts/image-version
 COPY --from=packer /out/ ./public/distros/
-RUN npm run build && \
+# Use the image bytes to version the cache URL, including unkernel's ?kwb ranges.
+# Give identical images identical Nginx validators across container builds.
+RUN IMAGE="debian-$(cat scripts/image-version)" && \
+    DIGEST="$(sha256sum "public/distros/${IMAGE}.erofs" | cut -d ' ' -f 1)" && \
+    test "${#DIGEST}" -eq 64 && \
+    DISTRO_FILE="${IMAGE}-${DIGEST}.erofs" && \
+    mv "public/distros/${IMAGE}.erofs" "public/distros/${DISTRO_FILE}" && \
+    VITE_DISTRO_URL="/distros/${DISTRO_FILE}" npm run build && \
+    touch -t 202001010000 "dist/distros/${DISTRO_FILE}" && \
     rm -f dist/assets/kwvk-naga-*.wasm dist/assets/virgl-*.wasm dist/assets/virgl-*.mjs
 
 FROM nginx:alpine AS web

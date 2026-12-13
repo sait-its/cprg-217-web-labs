@@ -18,7 +18,7 @@ import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 
 import imageVersion from "../scripts/image-version?raw";
 
-const DISTRO_URL = `/distros/debian-${imageVersion.trim()}.erofs`;
+const DISTRO_URL = import.meta.env.VITE_DISTRO_URL ?? `/distros/debian-${imageVersion.trim()}.erofs`;
 const DISK_LOCK_NAME = "cprg217-unkernel-data-disk";
 let diskLock = null;
 
