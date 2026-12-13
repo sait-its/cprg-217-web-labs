@@ -17,7 +17,8 @@ It boots a real **Linux 7.x kernel** and **Debian 13 (trixie) `aarch64`** userla
   - **Activity 3 (`src/lab-act3.js`):** System information collection, formatting, and output validation in `~/act3/linux-sys-info.sh`.
   - **Activity 7 (`src/lab-act7.js`):** Single-process behavioral grader checking directory-independent execution under a stripped cron environment, `mkdir -p` safeguard, `stderr` error handling & `cron.log` redirection, top-of-minute (`:00`–`:05`) scheduled `cron` runs across ≥2 distinct minutes, planted failure diagnosis & recovery, and `crontab -l` entries (including the commented 8:00 a.m. daily schedule).
   - **Activity 8 (`src/lab-act8.js`):** Runs `test_rescue.py` inside `~/act8` covering secret redaction, JSON error handling, validation gates, overwrite protection, and exit codes.
-- **Persistent workspace, single-tab lock & safe resets:** Student edits persist across reloads in an OPFS-backed `ext4` overlay disk (with automatic one-way migration from legacy IndexedDB disks and graceful IndexedDB fallback where OPFS is unavailable). A `navigator.locks` single-tab lock prevents two tabs from corrupting the same disk (a second tab automatically boots in memory-only `snapshot` mode with a warning banner). Confirmation-gated **Reset Lab Files** (Activities 1, 7, 8) and **Factory Reset VM** controls provide safe recovery — and **Factory Reset VM** / **Restart VM** remain enabled even if a boot fails.
+- **Background VM pre-boot & instant lab switching:** The landing page pre-boots the Linux VM and `ghostty-web` WASM runtime in the background. Switching between the catalog and activities (including **"All labs"** and browser Back/Forward) uses client-side `history.pushState`/`popstate` routing to keep the VM alive and switch only the PTY working directory (`cwd`) instead of reloading the page or tearing down WASM/OPFS workers.
+- **Persistent workspace, single-tab lock & safe resets:** Student edits persist across reloads in an OPFS-backed `ext4` overlay disk (with automatic one-way migration from legacy IndexedDB disks and graceful IndexedDB fallback where OPFS is unavailable). A `navigator.locks` single-tab lock prevents two tabs from corrupting the same disk, while a `BroadcastChannel` handoff lets an idle landing-page tab automatically yield its background VM and disk lock when another tab opens an active lab (a second active lab tab falls back to memory-only `snapshot` mode with a warning banner). Confirmation-gated **Reset Lab Files** (Activities 1, 7, 8) and **Factory Reset VM** controls provide safe recovery — and **Factory Reset VM** / **Restart VM** remain enabled even if a boot fails.
 - **Browser fingerprint inspector:** Displays the first 32 hexadecimal characters of a SHA-256 fingerprint computed from browser and environment characteristics.
 
 ---
@@ -76,9 +77,10 @@ flowchart LR
 - Pristine read-only templates are stored under `/usr/share/cprg217/` (`root:root`) so **Reset Lab Files** can cleanly restore `~/act1`, `~/act7` (including clearing `reports/`, `logs/`, and `crontab`), and `~/act8` without touching other labs or shell configs.
 - `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.3) so both `python` and `python3` work reliably — even if a returning student has an older IndexedDB overlay.
 
-### 5. Boot Readiness Synchronization
-- `createKernel()` resolves as soon as the kernel starts running, before `/init` finishes mounting `wda`/`wdb` and launching `kw-init`.
-- `src/main.js` ensures the activity folder exists, starts `/usr/sbin/cron` as `root` for Activity 7, and spawns a student Bash login session via `vm.spawn()` connected to the web terminal's PTY, opening the selected activity folder and listing its files.
+### 5. Background VM Pre-boot, SPA Routing & Activity Switching
+- `index.html`, `src/catalog.js`, and `src/main.js` keep persistent `#catalog-view` and `#workspace-view` containers and route between `/` and `?lab=actX` with `history.pushState`/`popstate` (plain left-clicks stay in-page; Cmd/Ctrl/middle-clicks still open new tabs).
+- On `/`, `prebootInBackground()` starts `createKernel()` and `initGhostty()` in the background and mirrors status to the catalog header. When an activity opens, `enterLab()` reuses the running VM, lazily starts `/usr/sbin/cron` as `root` for Activity 7, ensures `/home/student/<folder>` exists, and spawns a fresh student Bash PTY with `cwd: /home/student/<folder>` (avoiding sending `cd` into an open editor). Returning to the same activity from `/` preserves the existing PTY and scrollback.
+- On actual tab close or external navigation, a `pagehide` listener stops the VM worker and releases the disk lock cleanly, while `deploy/nginx.conf` serves `index.html` with `Cache-Control: no-store` to prevent browser bfcache races against active WASM/Worker/OPFS handles.
 
 ### 6. `ghostty-web` Terminal & Vite Configuration
 - Uses `ghostty-web` (`0.4.0-next.25.g835eb27`, built from `main` commit `835eb2749f` via npm's `next` dist-tag) for Ghostty's WASM VT100/xterm parser with an xterm.js-compatible API (`Terminal`, `FitAddon`, `options.fontSize`).
@@ -86,8 +88,8 @@ flowchart LR
 - Both `unkernel` and `ghostty-web` are listed in `vite.config.js` → `optimizeDeps.exclude` so Vite preserves `import.meta.url` resolution for `unkernel.wasm` and `ghostty-vt.wasm`.
 - Vite dev/preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so `SharedArrayBuffer` and Web Worker mode are enabled.
 
-### 7. Single-Tab Disk Lock, Two-Tier Reset Controls & Offline-by-Default
-- `src/main.js` requests an exclusive Web Lock (`navigator.locks`, `"cprg217-unkernel-data-disk"`) with `{ ifAvailable: true }` before mounting the IndexedDB data disk. If another tab already owns it, the new tab boots with `mode: "snapshot"` (memory-only), shows a high-contrast banner, and disables **Factory Reset VM** until the other tab is closed.
+### 7. Single-Tab Disk Lock, Multi-Tab Handoff & Two-Tier Reset Controls
+- `src/main.js` requests an exclusive Web Lock (`navigator.locks`, `"cprg217-unkernel-data-disk"`) with `{ ifAvailable: true }` before mounting the OPFS/IndexedDB data disk. To prevent an idle landing-page tab from blocking a newly opened lab tab, tabs coordinate over `BroadcastChannel("cprg217-disk-lock")`: if a tab opens an active lab while another tab is idle on `/`, the idle tab stops its background VM and releases the lock so the active lab tab acquires persistent storage. An idle catalog tab also skips background boot if another tab already holds the lock. When two active lab tabs are open concurrently, the second tab boots in `mode: "snapshot"` (memory-only), shows a warning banner, and disables **Factory Reset VM** until the other tab is closed.
 - **Reset Lab Files** restores only the active lab's starter files (preserving `~/.bashrc`, history, and other labs), whereas **Factory Reset VM** wipes the entire IndexedDB disk (`resetDataDisk()`) and reboots. Both require confirmation via `#confirm-dialog`, and **Factory Reset VM** / **Restart VM** stay enabled on boot failures so students can recover if a saved disk becomes out of sync with an updated EROFS image.
 - Networking is disabled by default: all required tools are baked into the image, avoiding the need to operate a Wisp WebSocket-to-TCP proxy.
 
@@ -97,7 +99,7 @@ flowchart LR
 
 ```text
 cprg-217-web-labs/
-├── index.html                        # Landing page & dynamic lab shell loader
+├── index.html                        # Persistent catalog and workspace SPA shell
 ├── vite.config.js                    # Vite 8 config with COOP/COEP headers & WASM optimizeDeps excludes
 ├── package.json                      # Dependencies (unkernel, ghostty-web, @noble/hashes, vite) & scripts
 ├── package-lock.json                 # Locked npm dependency tree
@@ -105,17 +107,17 @@ cprg-217-web-labs/
 ├── build-oci-image.sh                # Multi-platform (amd64/arm64) Docker Hub build & tag publisher
 ├── .dockerignore                     # Excludes local build artifacts and node_modules from Docker context
 ├── deploy/
-│   ├── nginx.conf                    # Production nginx config (COOP/COEP headers + HTTP Range support)
+│   ├── nginx.conf                    # Production nginx config (COOP/COEP, no-store on index.html, immutable assets & EROFS)
 │   └── kubernetes.yaml               # Kubernetes Deployment & Service manifest
 ├── src/
-│   ├── catalog.js                    # Activity metadata, tab routing, and Check/Reset feature flags
+│   ├── catalog.js                    # Activity metadata, SPA pushState/popstate routing, and catalog UI
 │   ├── workspace.html                # Shared split-pane workspace shell, toolbar, and modals
 │   ├── act1.html                     # Activity 1: Python File Processing lab guide
 │   ├── act2.html                     # Activity 2: Project Workspace Builder lab guide
 │   ├── act3.html                     # Activity 3: Linux System Information Collector lab guide
 │   ├── act7.html                     # Activity 7: Scheduled System Reporting lab guide
 │   ├── act8.html                     # Activity 8: Broken Automation Rescue lab guide
-│   ├── main.js                       # VM boot, navigator.locks, ghostty-web, cmd chips, copy & modals
+│   ├── main.js                       # Background VM lifecycle, PTY cwd switching, BroadcastChannel lock handoff & UI
 │   ├── lab-act1.js                   # Activity 1 starter reset helper and 5-check grader
 │   ├── lab-act2.js                   # Activity 2 5-check grader
 │   ├── lab-act3.js                   # Activity 3 5-check grader
