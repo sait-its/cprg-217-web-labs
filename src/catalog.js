@@ -1,11 +1,4 @@
 import "./style.css";
-import {
-  applyTheme,
-  enterLab,
-  initWorkspace,
-  leaveLab,
-  prebootInBackground,
-} from "./main.js";
 
 // The container supplies this text at startup; static/dev deployments may omit it.
 fetch("/server-name.txt", { cache: "no-store" })
@@ -24,6 +17,7 @@ fetch("/server-name.txt", { cache: "no-store" })
   .catch(() => {});
 
 const CATALOG_TITLE = "CPRG217 · Scripting labs";
+const THEME_STORAGE_KEY = "unkernel-lab-theme";
 
 const labs = [
   { id: "act1", title: "Python File Processing", description: "Inspect files and identify duplicate evidence using Python and MD5 hashes.", file: "file_detective.py", hasCheck: true, hasReset: true },
@@ -41,6 +35,9 @@ const catalogStatusText = document.getElementById("catalog-status-text");
 const themeButton = document.getElementById("catalog-theme");
 const catalogSun = document.getElementById("catalog-sun");
 const catalogMoon = document.getElementById("catalog-moon");
+
+let mainModule = null;
+let mainPromise = null;
 
 function getLabFromLocation() {
   const id = new URLSearchParams(location.search).get("lab");
@@ -68,7 +65,7 @@ function updateCatalogVmStatus(state, text) {
   catalogVmStatus.hidden = false;
 }
 
-const initialTheme = localStorage.getItem("unkernel-lab-theme") === "light" ? "light" : "dark";
+const initialTheme = localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark";
 document.documentElement.dataset.theme = initialTheme;
 updateCatalogThemeButton(initialTheme);
 
@@ -97,14 +94,40 @@ function isPlainLeftClick(event) {
   );
 }
 
+function loadMain() {
+  if (mainModule) return Promise.resolve(mainModule);
+  if (!mainPromise) {
+    mainPromise = import("./main.js").then((mod) => {
+      mod.initWorkspace({
+        workspaceRoot: workspaceView,
+        onNavigateCatalog() {
+          if (location.search) {
+            history.pushState({}, "", "./");
+          }
+          syncRoute();
+        },
+        onThemeChange: updateCatalogThemeButton,
+        onStatusChange: updateCatalogVmStatus,
+      });
+      mod.applyTheme(document.documentElement.dataset.theme);
+      mainModule = mod;
+      return mod;
+    });
+  }
+  return mainPromise;
+}
+
 async function syncRoute() {
   const selected = getLabFromLocation();
   if (selected) {
     catalogView.classList.add("hidden");
     workspaceView.classList.remove("hidden");
-    await enterLab(selected);
+    const mod = await loadMain();
+    // Re-check route in case the user navigated back while main.js was loading
+    if (getLabFromLocation()?.id !== selected.id) return;
+    await mod.enterLab(selected);
   } else {
-    leaveLab();
+    mainModule?.leaveLab();
     workspaceView.classList.add("hidden");
     catalogView.classList.remove("hidden");
     document.title = CATALOG_TITLE;
@@ -124,29 +147,28 @@ list.addEventListener("click", (event) => {
 
 themeButton?.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-  applyTheme(next);
+  if (mainModule) {
+    mainModule.applyTheme(next);
+  } else {
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+    updateCatalogThemeButton(next);
+  }
 });
 
 window.addEventListener("popstate", () => {
   syncRoute();
 });
 
-initWorkspace({
-  workspaceRoot: workspaceView,
-  onNavigateCatalog() {
-    if (location.search) {
-      history.pushState({}, "", "./");
-    }
-    syncRoute();
-  },
-  onThemeChange: updateCatalogThemeButton,
-  onStatusChange: updateCatalogVmStatus,
-});
-
-applyTheme(initialTheme);
-
 if (getLabFromLocation()) {
   syncRoute();
 } else {
-  prebootInBackground();
+  // Let the landing page paint before fetching main.js and warming up the VM in the background
+  requestAnimationFrame(() => {
+    loadMain()
+      .then((mod) => {
+        if (!getLabFromLocation()) mod.prebootInBackground();
+      })
+      .catch((err) => console.error("Background VM module load failed:", err));
+  });
 }
