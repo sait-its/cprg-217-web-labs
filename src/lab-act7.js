@@ -1,4 +1,4 @@
-import { runStreamingGrader } from "./check-stream.js";
+import { GraderTimeoutError, runStreamingGrader } from "./check-stream.js";
 
 export const TEMPLATE_DIR = "/usr/share/cprg217/act7";
 export const LAB_DIR = "/home/student/act7";
@@ -328,22 +328,21 @@ for title, fn in checks:
 
 `;
 
-export async function runActivity7Checks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
+export async function runActivity7Checks(vm, { onProgress = () => {}, onResult = () => {}, signal } = {}) {
   onProgress({ current: 1, total: 5, label: "Evaluating Activity 7 script, logs, and crontab" });
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90_000);
   const completed = [];
   try {
     return await runStreamingGrader(vm, grader, {
       cwd: LAB_DIR,
-      signal: controller.signal,
+      signal,
+      timeoutMs: 90_000,
       onResult(item) {
         completed.push(item);
         onResult(item);
       },
     });
   } catch (error) {
-    if (!controller.signal.aborted) throw error;
+    if (!(error instanceof GraderTimeoutError)) throw error;
     const titles = [
       "Directory-independent execution",
       "Error handling & stdout/stderr redirection",
@@ -355,7 +354,5 @@ export async function runActivity7Checks(vm, { onProgress = () => {}, onResult =
       title, passed: false, detail: "Checks timed out after 90 seconds.",
     }));
     return { results: completed.concat(timedOut) };
-  } finally {
-    clearTimeout(timer);
   }
 }

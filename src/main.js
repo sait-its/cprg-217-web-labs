@@ -105,6 +105,7 @@ let lastShellLabId = null;
 let routeSeq = 0;
 let checkRunId = 0;
 let checksRunning = false;
+let activeCheckAbort = null;
 let unloading = false;
 
 let vm = null;
@@ -221,7 +222,8 @@ function isSnapshotMode() {
 async function yieldIdleVmAndLock() {
   if (yieldingLockPromise) return yieldingLockPromise;
   yieldingLockPromise = (async () => {
-    // Cancel any in-flight background boot
+    // Cancel any in-flight checks and background boot
+    cancelActiveChecks();
     bootEpoch++;
     const inflight = bootPromise;
     if (inflight) {
@@ -884,11 +886,23 @@ function appendCheckResult(container, item) {
   container.append(card);
 }
 
+function cancelActiveChecks() {
+  checkRunId++;
+  checksRunning = false;
+  if (activeCheckAbort) {
+    const controller = activeCheckAbort;
+    activeCheckAbort = null;
+    controller.abort();
+  }
+}
+
 async function handleRunChecks() {
   if (!vm || !activeLab || checksRunning) return;
   const lab = activeLab;
   const myRunId = ++checkRunId;
   checksRunning = true;
+  const abortController = new AbortController();
+  activeCheckAbort = abortController;
 
   switchTab("submit");
   setControlsEnabled(false);
@@ -924,6 +938,7 @@ async function handleRunChecks() {
         : runLabChecks;
 
     const { results } = await runChecks(vm, {
+      signal: abortController.signal,
       onProgress: ({ current, total, label }) => {
         if (myRunId !== checkRunId || activeLab?.id !== lab.id) return;
         if (checkSummary) {
@@ -946,6 +961,9 @@ async function handleRunChecks() {
       checkSummary.textContent = `Check failed: ${err?.message ?? err}`;
     }
   } finally {
+    if (activeCheckAbort === abortController) {
+      activeCheckAbort = null;
+    }
     if (myRunId === checkRunId) {
       checksRunning = false;
       setControlsEnabled(Boolean(vm));
@@ -1235,6 +1253,7 @@ export function initWorkspace({
   });
 
   btnRestart?.addEventListener("click", async () => {
+    cancelActiveChecks();
     const lab = activeLab;
     const kernel = await bootVm({ background: false, forceRestart: true });
     if (!kernel || !lab || activeLab?.id !== lab.id) return;
@@ -1268,6 +1287,7 @@ export function initWorkspace({
     });
     if (!ok) return;
 
+    cancelActiveChecks();
     const lab = activeLab;
     setControlsEnabled(false);
     stopBootOutput();
@@ -1415,7 +1435,7 @@ export function initWorkspace({
   window.addEventListener("pagehide", () => {
     unloading = true;
     bootEpoch++;
-    checkRunId++;
+    cancelActiveChecks();
     try {
       lockChannel?.close();
     } catch {
@@ -1438,8 +1458,7 @@ export function prebootInBackground() {
 
 export async function enterLab(lab) {
   const mySeq = ++routeSeq;
-  checkRunId++;
-  checksRunning = false;
+  cancelActiveChecks();
   activeLab = lab;
 
   const guideHtml = await loadGuideHtml(lab.id);
@@ -1496,8 +1515,7 @@ export async function enterLab(lab) {
 
 export function leaveLab() {
   routeSeq++;
-  checkRunId++;
-  checksRunning = false;
+  cancelActiveChecks();
   activeLab = null;
 
   if (confirmDialog?.open) confirmDialog.close();

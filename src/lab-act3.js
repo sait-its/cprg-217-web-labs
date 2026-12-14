@@ -1,4 +1,4 @@
-import { runStreamingGrader } from "./check-stream.js";
+import { GraderTimeoutError, runStreamingGrader } from "./check-stream.js";
 
 const grader = String.raw`
 import json, os, pwd, re, shlex, subprocess, sys, tempfile
@@ -196,18 +196,14 @@ except (OSError, UnicodeError, ValueError) as exc:
     fail_all("Unable to check the script: " + str(exc))
 `;
 
-export async function runActivity3Checks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
+export async function runActivity3Checks(vm, { onProgress = () => {}, onResult = () => {}, signal } = {}) {
   onProgress({ current: 1, total: 5, label: "validate the script and its output" });
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 180000);
   try {
     return await runStreamingGrader(vm, grader, {
-      cwd: "/home/student/act3", signal: controller.signal, onResult,
+      cwd: "/home/student/act3", signal, timeoutMs: 180_000, onResult,
     });
   } catch (error) {
-    if (controller.signal.aborted) throw new Error("The checks timed out after 3 minutes.");
+    if (error instanceof GraderTimeoutError) throw new Error("The checks timed out after 3 minutes.");
     throw error;
-  } finally {
-    clearTimeout(timer);
   }
 }

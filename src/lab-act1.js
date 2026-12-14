@@ -235,12 +235,12 @@ print(json.dumps({"expectedHashes": expected_hashes}), flush=True)
  * Run all 5 CPRG217 Activity 1 submission checks in a single Python process
  * (using copy-on-write os.fork() per test case to avoid 4 extra Python cold starts).
  */
-export async function runLabChecks(vm, { onProgress = () => {}, onResult = () => {} } = {}) {
+export async function runLabChecks(vm, { onProgress = () => {}, onResult = () => {}, signal } = {}) {
   onProgress({ current: 1, total: 5, id: "part1", label: "running all Activity 1 checks" });
   const payload = JSON.stringify({
     labDir: LAB_DIR,
     templateDir: TEMPLATE_DIR,
   });
 
-  return runStreamingGrader(vm, PY_GRADER, { cwd: LAB_DIR, input: payload, onResult });
+  return runStreamingGrader(vm, PY_GRADER, { cwd: LAB_DIR, input: payload, signal, timeoutMs: 180_000, onResult });
 }
