@@ -50,8 +50,8 @@ flowchart LR
 ### Runtime Layers
 
 1. **Kernel & CPU (`unkernel.wasm`):** Linux 7.x compiled natively to WebAssembly with a real MMU, overlayfs, ext4, and EROFS. Unmodified `aarch64` Linux binaries run on `kwemu` (an embedded CPU emulator with a runtime Wasm JIT) inside a Web Worker.
-2. **Root Filesystem (`public/distros/debian-trixie.erofs`):** Read-only EROFS image mounted as the lower layer of `overlayfs` (`LABEL=kwroot`). The browser fetches only the 256 KiB blocks actually read via HTTP `Range` requests.
-3. **Persistence (`kwdata` in IndexedDB):** All writes inside the guest go to an IndexedDB-backed `ext4` upper layer, keeping student work across page reloads. Only one tab holds the persistent write lock at a time via `navigator.locks`; additional tabs open in temporary `snapshot` mode.
+2. **Root Filesystem (`public/distros/debian-<version>.erofs`):** Read-only, Zstd-compressed, 3-tier ordered EROFS image mounted as the lower layer of `overlayfs` (`LABEL=kwroot`). Stamped with a `KWDISTRO` v1 header (4 MiB eager prefetch, 40 MiB background warm-set) and fetched lazily via HTTP `Range` requests (content-addressed in production builds).
+3. **Persistence (`kwdata` in OPFS, with IndexedDB fallback):** All writes inside the guest go to an OPFS-backed `ext4` upper layer (`kwdisk/kwdata-v1`), with automatic one-way migration from legacy IndexedDB disks and graceful IndexedDB fallback where OPFS is unavailable. Only one tab holds the persistent write lock at a time via `navigator.locks` (with `BroadcastChannel` lock handoff from idle landing-page tabs); additional active lab tabs open in temporary `snapshot` mode.
 4. **Guest Init (`scripts/kw-init`):** Mounts `/dev/pts` and `/dev/shm`, starts `/usr/bin/kwbox tty serve` (enabling `vm.exec()` and `vm.spawn()` over vsock), and launches an interactive `bash` login shell as `student` (uid `1000`).
 
 ---
@@ -62,9 +62,11 @@ flowchart LR
 - **Why not Pyodide?** Students need real `bash`, `grep`, `tree`, `cron`, `nano`/`vim`, exit codes, and Linux filesystem semantics alongside Python — not a browser-only Python runtime.
 - **Why not Docker/Kubernetes per student?** Running `unkernel` client-side eliminates server compute costs, cold container spin-up, and sandbox-escape risk while scaling statically to any class size.
 
-### 2. Uncompressed EROFS (`mkfs.erofs -L kwroot`)
-- Compressed EROFS (`-zlz4hc`) can decompress a single pcluster across multiple non-contiguous pages, triggering `vm_map_ram` failures in `unkernel`'s flat `vmalloc`.
-- Packing an **uncompressed EROFS** image avoids decompression overhead and `vmap` issues entirely. Even though the image is ~270 MB on disk, `unkernel`'s `HttpBase` streams it lazily via HTTP Range requests, so a browser session only downloads the subset of blocks actually touched.
+### 2. 3-Tier Ordered, Zstd-Compressed EROFS with `KWDISTRO` Prefetch
+- `scripts/make-ordered-tar.py` orders rootfs files deterministically into **boot** (init, `bash`, coreutils, lab starter files), **warm** (Python, `vim`, `nano`, `cron`, common utilities), and **cold** tiers before packing with `mkfs.erofs --tar=f --sort=none -zzstd,level=15 -C131072 -Efragments,dedupe -L kwroot` (~64.5 MB).
+- `scripts/stamp-distro-header.py` stamps `unkernel`'s 136-byte `KWDISTRO` v1 header into the leading 1024 zeroed bytes so the browser eagerly prefetches the first 4 MiB (boot tier) and warms the first 40 MiB in the background over HTTP `Range` requests.
+- `scripts/vimrc` disables unused built-in Vim plugins (`netrw`, `tar`, `zip`, `matchparen`, etc.) to minimize cold-start Range reads when opening `vim`.
+- In `scripts/Dockerfile.image`, the built EROFS image is content-addressed by SHA-256 (`debian-<version>-<sha256>.erofs`) with a fixed timestamp (`2020-01-01 00:00`) so Nginx serves identical `ETag` validators across container builds and replicas.
 
 ### 3. Cross-Bootstrapping `arm64` on `amd64` Docker Hosts Without QEMU/`binfmt_misc`
 - Building `scripts/Dockerfile.image` works on standard `linux/amd64` Docker hosts without `--privileged` or host `binfmt_misc`:
@@ -75,7 +77,7 @@ flowchart LR
 ### 4. Baked Lab Files, Read-Only Reset Templates & Resilient `python` Symlinks
 - Starter files for all five activities (`scripts/act1/`, `scripts/act2/`, `scripts/act3/`, `scripts/act7/`, and `scripts/act8/`) are baked directly into `/home/student/{act1,act2,act3,act7,act8}` inside the EROFS image, keeping browser startup fast (~350–700 ms).
 - Pristine read-only templates are stored under `/usr/share/cprg217/` (`root:root`) so **Reset Lab Files** can cleanly restore `~/act1`, `~/act7` (including clearing `reports/`, `logs/`, and `crontab`), and `~/act8` without touching other labs or shell configs.
-- `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.3) so both `python` and `python3` work reliably — even if a returning student has an older IndexedDB overlay.
+- `/usr/local/bin/python`, `/usr/bin/python`, and `/usr/bin/python3` all symlink to `/usr/local/bin/python3` (Python 3.15.3) so both `python` and `python3` work reliably — even if a returning student has an older saved disk overlay.
 
 ### 5. Background VM Pre-boot, SPA Routing & Activity Switching
 - `index.html`, `src/catalog.js`, and `src/main.js` keep persistent `#catalog-view` and `#workspace-view` containers and route between `/` and `?lab=actX` with `history.pushState`/`popstate` (plain left-clicks stay in-page; Cmd/Ctrl/middle-clicks still open new tabs).
@@ -90,7 +92,7 @@ flowchart LR
 
 ### 7. Single-Tab Disk Lock, Multi-Tab Handoff & Two-Tier Reset Controls
 - `src/main.js` requests an exclusive Web Lock (`navigator.locks`, `"cprg217-unkernel-data-disk"`) with `{ ifAvailable: true }` before mounting the OPFS/IndexedDB data disk. To prevent an idle landing-page tab from blocking a newly opened lab tab, tabs coordinate over `BroadcastChannel("cprg217-disk-lock")`: if a tab opens an active lab while another tab is idle on `/`, the idle tab stops its background VM and releases the lock so the active lab tab acquires persistent storage. An idle catalog tab also skips background boot if another tab already holds the lock. When two active lab tabs are open concurrently, the second tab boots in `mode: "snapshot"` (memory-only), shows a warning banner, and disables **Factory Reset VM** until the other tab is closed.
-- **Reset Lab Files** restores only the active lab's starter files (preserving `~/.bashrc`, history, and other labs), whereas **Factory Reset VM** wipes the entire IndexedDB disk (`resetDataDisk()`) and reboots. Both require confirmation via `#confirm-dialog`, and **Factory Reset VM** / **Restart VM** stay enabled on boot failures so students can recover if a saved disk becomes out of sync with an updated EROFS image.
+- **Reset Lab Files** restores only the active lab's starter files (preserving `~/.bashrc`, history, and other labs), whereas **Factory Reset VM** wipes the saved OPFS and IndexedDB disks (`resetDataDisk()`) and reboots. Both require confirmation via `#confirm-dialog`, and **Factory Reset VM** / **Restart VM** stay enabled on boot failures so students can recover if a saved disk becomes out of sync with an updated EROFS image.
 - Networking is disabled by default: all required tools are baked into the image, avoiding the need to operate a Wisp WebSocket-to-TCP proxy.
 
 ---
@@ -107,6 +109,7 @@ cprg-217-web-labs/
 ├── build-oci-image.sh                # Multi-platform (amd64/arm64) Docker Hub build & tag publisher
 ├── .dockerignore                     # Excludes local build artifacts and node_modules from Docker context
 ├── deploy/
+│   ├── 40-server-name.sh             # Nginx entrypoint hook writing optional SERVER_NAME label
 │   ├── nginx.conf                    # Production nginx config (COOP/COEP, no-store on index.html, immutable assets & EROFS)
 │   └── kubernetes.yaml               # Kubernetes Deployment & Service manifest
 ├── src/
@@ -118,6 +121,8 @@ cprg-217-web-labs/
 │   ├── act7.html                     # Activity 7: Scheduled System Reporting lab guide
 │   ├── act8.html                     # Activity 8: Broken Automation Rescue lab guide
 │   ├── main.js                       # Background VM lifecycle, PTY cwd switching, BroadcastChannel lock handoff & UI
+│   ├── check-stream.js               # Streaming JSONL grader runner over vm.spawn()
+│   ├── opfs-migrate-worker.js        # Background Web Worker for one-way IndexedDB -> OPFS disk migration
 │   ├── lab-act1.js                   # Activity 1 starter reset helper and 5-check grader
 │   ├── lab-act2.js                   # Activity 2 5-check grader
 │   ├── lab-act3.js                   # Activity 3 5-check grader
@@ -126,11 +131,15 @@ cprg-217-web-labs/
 │   └── style.css                     # Dark/light themes, split-pane layout, banners, chips & check cards
 ├── scripts/
 │   ├── Dockerfile.image              # Multi-stage Debian trixie (arm64) EROFS builder + nginx web stage
-│   ├── build-image.sh                # Builds & extracts public/distros/debian-trixie.erofs
+│   ├── image-version                 # Current EROFS image version stamp (e.g. trixie-lab-16)
+│   ├── build-image.sh                # Builds & extracts public/distros/debian-<version>.erofs
+│   ├── make-ordered-tar.py           # 3-tier (boot/warm/cold) deterministic tar ordering for EROFS
+│   ├── stamp-distro-header.py        # Stamps KWDISTRO v1 prefetch/background header into EROFS image
 │   ├── kw-init                       # Guest PID 1 init script (devpts/shm, kwbox tty serve, bash login)
 │   ├── bashrc                        # Student shell prompt, EDITOR=nano, and aliases (ll, la, l, vi, vim)
-│   ├── vimrc                         # Default Vim configuration for the student account
-│   ├── test-image.mjs                # Headless unkernel/node smoke test for the EROFS image
+│   ├── vimrc                         # Default Vim configuration (disables unused plugins for fast Range reads)
+│   ├── test-image.mjs                # Headless unkernel/node smoke test for the local EROFS image
+│   ├── test-oci-image.mjs            # End-to-end HTTP Range, ETag, and guest Python smoke test for OCI builds
 │   ├── next-docker-tag.py            # Computes next YYYYMMDD.N tag from Docker Hub for build-oci-image.sh
 │   ├── act1/                         # Activity 1 starter files (file_detective.py + evidence/)
 │   ├── act2/                         # Activity 2 starter scaffold (create-workspace.sh)
