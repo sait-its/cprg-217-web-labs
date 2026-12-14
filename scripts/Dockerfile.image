@@ -75,13 +75,15 @@ RUN printf 'debiantrixie\n' > /rootfs/usr/lib/kw-distro
 
 # 5. Bake official CPRG217 lab files (read-only templates in /usr/share/cprg217 + student workspaces)
 COPY scripts/act1 /rootfs/usr/share/cprg217/act1
-COPY scripts/act2 /rootfs/home/student/act2
-COPY scripts/act3 /rootfs/home/student/act3
+COPY scripts/act2 /rootfs/usr/share/cprg217/act2
+COPY scripts/act3 /rootfs/usr/share/cprg217/act3
 COPY scripts/act7 /rootfs/usr/share/cprg217/act7
 COPY scripts/act8 /rootfs/usr/share/cprg217/act8
-RUN mkdir -p /rootfs/usr/share/cprg217/act8/sandbox/output /rootfs/home/student/act1 /rootfs/home/student/act7 /rootfs/home/student/act8 && \
-    chmod 755 /rootfs/usr/share/cprg217/act7/daily-report.sh && \
+RUN mkdir -p /rootfs/usr/share/cprg217/act8/sandbox/output /rootfs/home/student/act1 /rootfs/home/student/act2 /rootfs/home/student/act3 /rootfs/home/student/act7 /rootfs/home/student/act8 && \
+    chmod 755 /rootfs/usr/share/cprg217/act2/create-workspace.sh /rootfs/usr/share/cprg217/act3/linux-sys-info.sh /rootfs/usr/share/cprg217/act7/daily-report.sh && \
     cp -a /rootfs/usr/share/cprg217/act1/. /rootfs/home/student/act1/ && \
+    cp -a /rootfs/usr/share/cprg217/act2/. /rootfs/home/student/act2/ && \
+    cp -a /rootfs/usr/share/cprg217/act3/. /rootfs/home/student/act3/ && \
     cp -a /rootfs/usr/share/cprg217/act7/. /rootfs/home/student/act7/ && \
     cp -a /rootfs/usr/share/cprg217/act8/. /rootfs/home/student/act8/ && \
     mkdir -p /rootfs/home/student/act7/reports /rootfs/home/student/act7/logs && \

@@ -10,8 +10,8 @@ import {
 } from "unkernel/web";
 import { resetActivity8, runActivity8Checks } from "./lab-act8.js";
 import { resetActivity7, runActivity7Checks } from "./lab-act7.js";
-import { runActivity3Checks } from "./lab-act3.js";
-import { runActivity2Checks } from "./lab-act2.js";
+import { resetActivity3, runActivity3Checks } from "./lab-act3.js";
+import { resetActivity2, runActivity2Checks } from "./lab-act2.js";
 import { provisionLabFiles, runLabChecks } from "./lab-act1.js";
 import workspaceHtml from "./workspace.html?raw";
 import imageVersion from "../scripts/image-version?raw";
@@ -1222,6 +1222,10 @@ export function initWorkspace({
           ? "This restores the Activity 8 starter script, checker, config, and input files. Changes to those files will be lost. Other files, including generated reports and logs, remain in place."
           : labId === "act7"
           ? "This restores ~/act7/daily-report.sh and ~/act7/data/servers.txt to the starter files, clears ~/act7/reports/ and ~/act7/logs/, and clears your user crontab.\n\nWarning: Any edits to daily-report.sh, generated reports, cron.log, and crontab entries will be permanently lost."
+          : labId === "act3"
+          ? "This will overwrite ~/act3/linux-sys-info.sh with the original starter file.\n\nWarning: Any edits you made to linux-sys-info.sh will be permanently lost. Other files outside ~/act3 (such as ~/.bashrc or editor configs) will not be affected."
+          : labId === "act2"
+          ? "This will overwrite ~/act2/create-workspace.sh with the original starter file.\n\nWarning: Any edits you made to create-workspace.sh will be permanently lost. Other files outside ~/act2 (such as ~/.bashrc or editor configs) will not be affected."
           : "This will overwrite ~/act1/file_detective.py and restore ~/act1/evidence/ back to the original starter files.\n\n" +
             "Warning: Any edits you made to file_detective.py or files inside ~/act1/evidence/ will be permanently lost. Other files outside ~/act1 (such as ~/.bashrc or editor configs) will not be affected.",
       confirmLabel: "Reset Lab Files",
@@ -1234,6 +1238,10 @@ export function initWorkspace({
         await resetActivity8(vm);
       } else if (labId === "act7") {
         await resetActivity7(vm);
+      } else if (labId === "act3") {
+        await resetActivity3(vm);
+      } else if (labId === "act2") {
+        await resetActivity2(vm);
       } else {
         await provisionLabFiles(vm, { force: true });
       }

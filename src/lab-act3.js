@@ -1,5 +1,19 @@
 import { GraderTimeoutError, runStreamingGrader } from "./check-stream.js";
 
+export const TEMPLATE_DIR = "/usr/share/cprg217/act3";
+export const LAB_DIR = "/home/student/act3";
+
+export async function resetActivity3(vm) {
+  const result = await vm.exec(
+    "sh",
+    ["-c", `mkdir -p "${LAB_DIR}" && cp -a "${TEMPLATE_DIR}/." "${LAB_DIR}/" && chmod 755 "${LAB_DIR}/linux-sys-info.sh"`],
+    { user: "student" }
+  );
+  if (result.exitCode !== 0) {
+    throw new Error(`Failed to reset Activity 3 files: ${result.stderr || result.stdout}`);
+  }
+}
+
 const grader = String.raw`
 import json, os, pwd, re, shlex, subprocess, sys, tempfile
 from pathlib import Path

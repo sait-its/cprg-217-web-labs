@@ -27,8 +27,8 @@ const CATALOG_TITLE = "CPRG217 · Scripting labs";
 
 const labs = [
   { id: "act1", title: "Python File Processing", description: "Inspect files and identify duplicate evidence using Python and MD5 hashes.", file: "file_detective.py", hasCheck: true, hasReset: true },
-  { id: "act2", title: "Project Workspace Builder", description: "Write and test a Bash script that creates project folders and protects existing work.", file: "create-workspace.sh", hasCheck: true, hasReset: false },
-  { id: "act3", title: "Linux System Information Collector", description: "Use shell scripts to inspect CPU, memory, disk usage and local accounts.", file: "linux-sys-info.sh", hasCheck: true, hasReset: false },
+  { id: "act2", title: "Project Workspace Builder", description: "Write and test a Bash script that creates project folders and protects existing work.", file: "create-workspace.sh", hasCheck: true, hasReset: true },
+  { id: "act3", title: "Linux System Information Collector", description: "Use shell scripts to inspect CPU, memory, disk usage and local accounts.", file: "linux-sys-info.sh", hasCheck: true, hasReset: true },
   { id: "act7", title: "Scheduled System Reporting", description: "Schedule a Bash report with cron and diagnose failures using its logs.", file: "daily-report.sh", hasCheck: true, hasReset: true },
   { id: "act8", title: "Broken Automation Rescue", description: "Repair a Python reporting script and verify five fixes with the supplied checker.", file: "report_runner.py", hasCheck: true, hasReset: true },
 ];

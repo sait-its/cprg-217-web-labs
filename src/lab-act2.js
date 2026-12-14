@@ -1,5 +1,19 @@
 import { GraderTimeoutError, runStreamingGrader } from "./check-stream.js";
 
+export const TEMPLATE_DIR = "/usr/share/cprg217/act2";
+export const LAB_DIR = "/home/student/act2";
+
+export async function resetActivity2(vm) {
+  const result = await vm.exec(
+    "sh",
+    ["-c", `mkdir -p "${LAB_DIR}" && cp -a "${TEMPLATE_DIR}/." "${LAB_DIR}/" && chmod 755 "${LAB_DIR}/create-workspace.sh"`],
+    { user: "student" }
+  );
+  if (result.exitCode !== 0) {
+    throw new Error(`Failed to reset Activity 2 files: ${result.stderr || result.stdout}`);
+  }
+}
+
 const TITLES = [
   "Arguments and variables",
   "Standard subfolders and loop",
